@@ -1,0 +1,39 @@
+[package]
+name = "council"
+version = "0.2.0"
+edition = "2021"
+description = "Council — multi-agent chat app (N named agents + user, round-robin discussion). Rust port."
+license = "Apache-2.0"
+
+[[bin]]
+name = "council"
+path = "src/main.rs"
+
+[dependencies]
+axum = "0.8"
+async-stream = "0.3"
+futures-util = "0.3"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "signal", "time"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# TLS via rustls + webpki-roots (pure-Rust cert store, no system CA lookup).
+# Enables https:// LLM providers (OpenAI, Hugging Face, …) as well as the
+# default http:// local llama.cpp. The default feature set is off, so only
+# what we list is built. Note: rustls pulls `ring` (C), so the Containerfile
+# build stage needs a C toolchain for the musl target and the runtime image is
+# distroless/static (no more `FROM scratch`).
+reqwest = { version = "0.12", features = ["json", "blocking", "rustls-tls-webpki-roots"], default-features = false }
+# ArcSwap: lock-free hot-swap of the LLM provider (endpoint/key/model) set at
+# runtime from the UI, without restarting the process.
+arc-swap = "1"
+rand = "0.9"
+image = { version = "0.25", default-features = false, features = ["png"] }
+time = { version = "0.3", default-features = false, features = ["std", "formatting", "macros"] }
+tower-http = { version = "0.6", features = ["cors"] }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 4
+strip = "debuginfo"
+panic = "abort"

@@ -1,0 +1,54 @@
+# council-tts — the Council's self-contained TTS service.
+#
+# A Rust service (axum front-end) that drives the MIT pocket-tts engine on CPU.
+# It bundles the model + 26 voice embeddings so it never reaches into any other
+# checkout. The main `council` app talks to it over localhost (the same /health,
+# /voices, POST /tts → WAV contract the old sidecar had).
+#
+#   council-tts:
+#     - Rust service (this image): HTTP + readiness + model lifecycle + container
+#     - backend (python/torch):    the ~2,500-line inference graph (no Rust port)
+#
+# The torch runtime + pocket-tts live in the python base; the Rust binary is
+# built in the `build` stage and copied in. Weights are copied from the repo's
+# council-tts/models/ dir (bundle them there first — see README.md).
+
+# ── build the Rust service ────────────────────────────────────────────────────
+FROM rust:1-slim AS build
+WORKDIR /src
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      pkg-config libssl-dev curl && rm -rf /var/lib/apt/lists/*
+ENV CARGO_REGISTRIES_CRATES_IO_PROTOCOL=sparse
+ENV CARGO_TARGET_DIR=/target
+COPY Cargo.toml Cargo.lock* ./
+COPY src/ src/
+RUN --mount=type=cache,id=council-tts-registry,target=/usr/local/cargo/registry \
+    --mount=type=cache,id=council-tts-target,target=/target \
+    cargo build --release \
+    && strip /target/release/council-tts \
+    && cp /target/release/council-tts /out-council-tts
+
+# ── runtime ───────────────────────────────────────────────────────────────────
+FROM python:3.12-slim
+WORKDIR /app
+# torch (CPU) + pocket-tts + deps. CPU-only; no CUDA.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      libgomp1 libglib2.0-0 curl && rm -rf /var/lib/apt/lists/* \
+    # CPU-only torch first (from the pytorch CPU wheel index), then the rest from PyPI.
+    # pocket-tts is pinned to the version the bundled weights + voice embeddings
+    # were validated against (tokenizer/model config are version-specific).
+    && pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu \
+    && pip install --no-cache-dir "pocket-tts==2.1.0" numpy soundfile \
+    && pip uninstall -y nvidia-cublas-cu12 nvidia-cudnn-cu12 2>/dev/null || true
+
+# Rust service + bundled weights.
+COPY --from=build /out-council-tts /council-tts
+COPY models/ /app/models/
+
+ENV TTS_MODELS_DIR=/app/models \
+    TTS_NUM_THREADS=4 \
+    HF_HUB_OFFLINE=1 \
+    PORT=8094
+
+EXPOSE 8094
+ENTRYPOINT ["/council-tts"]

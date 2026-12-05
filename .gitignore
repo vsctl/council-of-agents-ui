@@ -1,0 +1,12 @@
+# Build artifacts
+target/
+council-tts/target/
+
+# Large model weights — bundled at build time from the local HF cache
+# (see council-tts/bundle_models.py). Not committed.
+council-tts/models/
+
+# Local shared-state + run logs
+.stackform.json
+/tmp/council_tts*.log
+MEMORY.md

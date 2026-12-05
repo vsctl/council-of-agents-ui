@@ -1,0 +1,2256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Council</title>
+<!-- Self-hosted typefaces: baked into the image at build time from the Alpine
+     font-dejavu / font-liberation packages (no Google Fonts, loads offline).
+     Fraunces → "Counsel Serif" (DejaVu Serif); IBM Plex Sans → "Counsel Sans"
+     (DejaVu Sans + Liberation Sans for the regular weight); IBM Plex Mono →
+     "Counsel Mono" (DejaVu Sans Mono). See /fonts/*.ttf, served by the server. -->
+<style>
+@font-face {
+  font-family: "Counsel Serif";
+  src: url("/fonts/DejaVuSerif.ttf") format("truetype");
+  font-weight: 400; font-style: normal; font-display: swap;
+}
+@font-face {
+  font-family: "Counsel Serif";
+  src: url("/fonts/DejaVuSerif-Bold.ttf") format("truetype");
+  font-weight: 700; font-style: normal; font-display: swap;
+}
+@font-face {
+  font-family: "Counsel Sans";
+  src: url("/fonts/LiberationSans-Regular.ttf") format("truetype");
+  font-weight: 400; font-style: normal; font-display: swap;
+}
+@font-face {
+  font-family: "Counsel Sans";
+  src: url("/fonts/DejaVuSans-Bold.ttf") format("truetype");
+  font-weight: 700; font-style: normal; font-display: swap;
+}
+@font-face {
+  font-family: "Counsel Mono";
+  src: url("/fonts/DejaVuSansMono.ttf") format("truetype");
+  font-weight: 400; font-style: normal; font-display: swap;
+}
+@font-face {
+  font-family: "Counsel Mono";
+  src: url("/fonts/DejaVuSansMono-Bold.ttf") format("truetype");
+  font-weight: 700; font-style: normal; font-display: swap;
+}
+</style>
+<script>
+// Set the theme before first paint (no flash).
+document.documentElement.dataset.theme = localStorage.getItem('council-theme') || 'dark';
+</script>
+<style>
+/* ─────────────────────────────────────────────────────────────
+   COUNCIL — a chamber, not a chat client.
+   Warm charcoal ground with a candlelit top gradient; serif
+   headings (Counsel Serif) over humanist body (Counsel Sans);
+   monospace for meta (Counsel Mono); one brass accent for the
+   primary action (Start), cool blue only for links/focus.
+   Typefaces are self-hosted (baked into the image, offline).
+   ───────────────────────────────────────────────────────────── */
+:root {
+  --font-display: "Counsel Serif", Georgia, "Times New Roman", serif;
+  --font-body: "Counsel Sans", -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "Counsel Mono", ui-monospace, "DejaVu Sans Mono", monospace;
+  --e-out: cubic-bezier(0.16, 1, 0.3, 1);   /* slow-out entrances */
+  --e-snap: cubic-bezier(0.3, 0, 0.2, 1);   /* snappy position moves */
+  --e-press: cubic-bezier(0.2, 0.9, 0.3, 1.2); /* slight overshoot on press */
+  /* Text-size multiplier (1 = default). The slider sets this inline on <html>;
+     html's font-size (below) is calc(14px * var(--fs)), so EVERY rem-based
+     font in the app scales with it. (rem is anchored to html's font-size, not
+     body's — putting --fs on :root/body used to scale body but leave the
+     rem elements pinned to the browser-default 16px.) */
+  --fs: 1;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #14110d;            /* warm charcoal, never #000 */
+  --bg-grad: radial-gradient(1200px 520px at 50% -180px, #2a2116 0%, #14110d 62%);
+  --ground: #14110d;        /* the chat floor, sits under the topbar gradient */
+  --topbar: linear-gradient(180deg, #211a12 0%, #1a150f 100%);
+  --surface: #1e1913;       /* rail panels */
+  --surface2: #262019;      /* inputs, chips */
+  --surface3: #2e271e;      /* hover layer */
+  --border: #352d22;
+  --border-soft: #2b241b;
+  --text: #e9e1d3;
+  --muted: #9a8f7d;
+  --faint: #6e6555;
+  --accent: #d9a441;        /* brass — the one filled colour (Start, focus) */
+  --accent-ink: #1a150f;    /* text on brass */
+  --accent-soft: rgba(217, 164, 65, 0.14);
+  --focus: #7ab3e8;         /* cool blue, for focus rings + links */
+  --green: #8fbc6f; --red: #e0715c; --yellow: #d9b44a; --purple: #c2a3e0;
+  --user-bubble: #2a2318; --user-border: #4a3c26;
+  --user-accent: #d9a441;
+  --on-user: #e9e1d3;
+  --btn-green-bg: var(--accent); --btn-green-hover: #e4b45a;
+  --shadow: rgba(0, 0, 0, 0.45);
+  --shadow-soft: rgba(0, 0, 0, 0.25);
+  --compact-bg: rgba(194, 163, 224, 0.1); --compact-border: rgba(194, 163, 224, 0.3);
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f2ede3;            /* warm paper */
+  --bg-grad: radial-gradient(1200px 520px at 50% -180px, #e8e0cf 0%, #f2ede3 62%);
+  --ground: #f2ede3;
+  --topbar: linear-gradient(180deg, #e9e1cf 0%, #f2ede3 100%);
+  --surface: #faf6ee;
+  --surface2: #eee7d9;
+  --surface3: #e6ddcb;
+  --border: #d8cfbd;
+  --border-soft: #e2dacc;
+  --text: #2b261e;
+  --muted: #6f6555;
+  --faint: #9a8f7d;
+  --accent: #9c6d14;        /* deeper brass for contrast on paper */
+  --accent-ink: #fffdf8;
+  --accent-soft: rgba(156, 109, 20, 0.1);
+  --focus: #2b6cb0;
+  --green: #3d7a2c; --red: #b03a26; --yellow: #946a0a; --purple: #6b46a3;
+  --user-bubble: #ece1c6; --user-border: #d3bd8d;
+  --user-accent: #9c6d14;
+  --on-user: #2b261e;
+  --btn-green-bg: var(--accent); --btn-green-hover: #8a5f0e;
+  --shadow: rgba(60, 45, 20, 0.14);
+  --shadow-soft: rgba(60, 45, 20, 0.08);
+  --compact-bg: rgba(107, 70, 163, 0.08); --compact-border: rgba(107, 70, 163, 0.35);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { font-size: calc(14px * var(--fs)); } /* rem anchor: 14px at default */
+html, body { height: 100%; }
+body {
+  font-family: var(--font-body);
+  background: var(--bg-grad); background-attachment: fixed;
+  color: var(--text); line-height: 1.55;
+  display: flex; flex-direction: column;
+  /* Inherits html's font-size (calc(14px * var(--fs))) — the single anchor. */
+  transition: background 0.25s var(--e-snap), color 0.25s var(--e-snap);
+}
+::selection { background: var(--accent-soft); color: var(--text); }
+button { font-family: inherit; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
+
+/* ── Buttons ─────────────────────────────────────────────── */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  background: transparent; color: var(--text);
+  border: 1px solid var(--border);
+  padding: 8px 16px; font-size: 0.929rem; font-weight: 500; cursor: pointer;
+  border-radius: 9px; line-height: 1;
+  transition: border-color 0.15s var(--e-snap), color 0.15s var(--e-snap),
+              background 0.15s var(--e-snap), transform 0.12s var(--e-press),
+              box-shadow 0.15s var(--e-snap);
+}
+.btn:hover { border-color: var(--muted); background: var(--surface3); }
+.btn:active { transform: scale(0.96); }
+.btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.btn:disabled:hover { border-color: var(--border); background: transparent; }
+.btn .glyph { font-size: 0.786rem; }
+/* The one filled button — brass. Only Start (and Send) carry it. */
+.btn.primary {
+  background: var(--btn-green-bg); border-color: var(--btn-green-bg);
+  color: var(--accent-ink); font-weight: 600;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.25);
+}
+.btn.primary:hover { background: var(--btn-green-hover); border-color: var(--btn-green-hover); box-shadow: 0 2px 10px rgba(0,0,0,0.3); }
+.btn.primary:active { transform: scale(0.96); }
+.btn.danger:hover { border-color: var(--red); color: var(--red); background: transparent; }
+.btn.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.iconbtn {
+  width: 32px; height: 32px; padding: 0; border-radius: 8px;
+  font-size: 1.071rem; line-height: 1;
+}
+#themeBtn { color: var(--muted); }
+
+/* ── Top bar: the chamber header ─────────────────────────── */
+#topbar {
+  display: flex; align-items: center; gap: 20px; flex-wrap: wrap;
+  padding: 16px 24px 14px; background: var(--topbar);
+  border-bottom: 1px solid var(--border-soft); flex-shrink: 0;
+}
+#topbar .brand { display: flex; align-items: baseline; gap: 12px; margin-right: 4px; }
+#topbar h1 {
+  font-family: var(--font-display); font-weight: 700;
+  font-size: 1.786rem; letter-spacing: -0.01em; line-height: 1;
+  color: var(--text);
+}
+#topbar h1 .mark { color: var(--accent); }
+#topbar .sub {
+  font-size: 0.786rem; color: var(--faint); font-weight: 500;
+  text-transform: uppercase; letter-spacing: 0.12em;
+}
+#topbar .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+#llmBadge {
+  margin-left: auto; display: flex; align-items: center; gap: 8px;
+  font-family: var(--font-mono); font-size: 0.786rem; color: var(--muted);
+  padding: 6px 10px; border: 1px solid var(--border-soft); border-radius: 999px;
+  background: color-mix(in srgb, var(--surface) 50%, transparent);
+}
+.dot { width: 7px; height: 7px; border-radius: 50%; background: var(--faint); }
+.dot.up { background: var(--green); }
+.dot.down { background: var(--red); }
+.dot.busy { background: var(--accent); animation: pulse 1.2s infinite; }
+@keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.3; } }
+
+/* ── Layout ──────────────────────────────────────────────── */
+#main { display: flex; flex: 1; min-height: 0; }
+
+/* ── Left rail: the chamber bench ────────────────────────── */
+#rail {
+  width: var(--rail-w, 324px); flex-shrink: 0; background: var(--surface);
+  border-right: 1px solid var(--border-soft); overflow-y: auto;
+  padding: 18px 16px; display: flex; flex-direction: column; gap: 22px;
+  transition: width 0.25s var(--e-snap);
+}
+#main.rail-collapsed #rail { width: 0; padding: 0; border-right: none; overflow: hidden; }
+#railResize {
+  position: absolute; top: 0; left: var(--rail-w, 324px); width: 7px; height: 100%;
+  transform: translateX(-50%); cursor: col-resize; z-index: 10; touch-action: none;
+  display: flex; align-items: center; justify-content: center;
+  transition: background 0.15s var(--e-snap);
+}
+#railResize::after { content: ""; width: 2px; height: 34px; border-radius: 2px; background: transparent; transition: background 0.15s var(--e-snap), height 0.15s var(--e-snap); }
+#railResize:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+#railResize:hover::after, body.resizing #railResize::after { background: var(--accent); height: 52px; }
+body.resizing { cursor: col-resize; user-select: none; }
+#main.rail-collapsed #railResize { display: none; }
+.rail-section { flex-shrink: 0; }
+/* the Councillors section grows to fill the rail and scrolls its list, so a
+   long council never pushes the section out of view */
+#councillorsSection { flex: 1 1 auto; min-height: 120px; display: flex; flex-direction: column; }
+#councillorsSection .rail-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+.rail-head {
+  font-size: 0.786rem; font-weight: 600; color: var(--faint);
+  text-transform: uppercase; letter-spacing: 0.14em; cursor: pointer; user-select: none;
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 0 2px 8px;
+}
+.rail-head .chev { font-size: 0.643rem; transition: transform 0.18s var(--e-snap); }
+.rail-section.collapsed .rail-head .chev { transform: rotate(-90deg); }
+.rail-section.collapsed .rail-body { display: none; }
+.rail-head-actions { display: flex; align-items: center; gap: 8px; }
+.rail-mini {
+  width: 20px; height: 20px; background: none; color: var(--muted);
+  border: 1px solid var(--border); border-radius: 6px; cursor: pointer;
+  font-size: 0.929rem; line-height: 1; padding: 0; display: inline-flex;
+  align-items: center; justify-content: center;
+  transition: border-color 0.15s var(--e-snap), color 0.15s var(--e-snap), transform 0.1s var(--e-press);
+}
+.rail-mini:hover { border-color: var(--accent); color: var(--accent); }
+.rail-mini:active { transform: scale(0.9); }
+.rail-mini svg { width: 13px; height: 13px; }
+.agent-chip .chip-remove {
+  width: 20px; height: 20px; background: none; color: var(--faint);
+  border: 1px solid transparent; border-radius: 6px; cursor: pointer;
+  font-size: 1.0rem; line-height: 1; padding: 0; flex-shrink: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  margin-left: 2px;
+  transition: border-color 0.15s var(--e-snap), color 0.15s var(--e-snap), transform 0.1s var(--e-press);
+}
+.agent-chip .chip-remove:hover { border-color: var(--red); color: var(--red); }
+.agent-chip .chip-remove:active { transform: scale(0.9); }
+.agent-chip .chip-remove:disabled { opacity: 0.25; cursor: default; }
+.agent-chip .chip-remove:disabled:hover { border-color: transparent; color: var(--faint); }
+/* armed (second-click-to-confirm) state — replaces the blocking confirm() */
+.agent-chip .chip-remove.confirm {
+  border-color: var(--red); color: var(--red); background: color-mix(in srgb, var(--red) 14%, transparent);
+  animation: confirm-pulse 0.9s ease-in-out infinite;
+}
+@keyframes confirm-pulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.12); } }
+.agent-chip.confirming { border-color: var(--red); background: color-mix(in srgb, var(--red) 8%, transparent); }
+.rail-body { display: flex; flex-direction: column; gap: 10px; padding-bottom: 4px; }
+.rail-label { font-size: 0.857rem; color: var(--muted); font-weight: 500; display: flex; align-items: center; gap: 8px; }
+.rail-label em { font-style: normal; color: var(--faint); font-weight: 400; font-size: 0.786rem; }
+/* shuffle button beside the Topic label — asks the LLM to invent a fresh topic */
+.rail-shuffle {
+  width: 20px; height: 18px; margin-left: auto;
+  background: none; border: 1px solid var(--border); border-radius: 5px;
+  color: var(--muted); cursor: pointer; padding: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  transition: border-color 0.15s var(--e-snap), color 0.15s var(--e-snap), transform 0.1s var(--e-press);
+}
+.rail-shuffle svg { width: 12px; height: 12px; display: block; }
+.rail-shuffle:hover { border-color: var(--accent); color: var(--accent); }
+.rail-shuffle:active { transform: scale(0.9); }
+.rail-shuffle:disabled { opacity: 0.5; cursor: default; }
+.rail-shuffle:disabled:hover { border-color: var(--border); color: var(--muted); }
+#titleInput {
+  width: 100%; background: var(--surface2); color: var(--text);
+  border: 1px solid var(--border); padding: 9px 11px;
+  font-family: inherit; font-weight: 600; font-size: 1.0rem;
+  border-radius: 8px; outline: none;
+  transition: border-color 0.15s var(--e-snap), box-shadow 0.15s var(--e-snap);
+}
+.rail-area {
+  width: 100%; background: var(--surface2); color: var(--text);
+  border: 1px solid var(--border); padding: 9px 11px; font-size: 0.929rem;
+  font-family: inherit; border-radius: 8px; outline: none;
+  resize: vertical; line-height: 1.5;
+  transition: border-color 0.15s var(--e-snap), box-shadow 0.15s var(--e-snap);
+}
+#topicInput { min-height: 120px; font-size: 0.929rem; }
+#promptInput { min-height: 112px; font-size: 0.857rem; color: var(--muted); }
+#titleInput:focus, .rail-area:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+#llmUrlInput, #llmKeyInput, #llmModelInput {
+  width: 100%; background: var(--surface2); color: var(--text);
+  border: 1px solid var(--border); border-radius: 8px;
+  padding: 8px 11px; font-size: 0.857rem; font-family: var(--font-mono);
+  outline: none;
+  transition: border-color 0.15s var(--e-snap), box-shadow 0.15s var(--e-snap), background 0.15s var(--e-snap);
+}
+#llmUrlInput:focus, #llmKeyInput:focus, #llmModelInput:focus {
+  border-color: var(--accent); background: var(--surface3);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+#llmStatus.ok { color: var(--green); }
+#llmStatus.err { color: var(--red); font-style: normal; font-family: var(--font-mono); font-size: 0.786rem; }
+#nameInput {
+  width: 100%; background: var(--surface2); color: var(--text);
+  border: 1px solid var(--border); padding: 9px 11px; font-size: 0.929rem;
+  font-family: inherit; border-radius: 8px; outline: none;
+  transition: border-color 0.15s var(--e-snap), box-shadow 0.15s var(--e-snap);
+}
+#nameInput:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.agent-chip {
+  display: flex; align-items: center; gap: 9px;
+  background: var(--surface2); border: 1px solid var(--border-soft);
+  border-radius: 8px; padding: 8px 10px; font-size: 0.929rem;
+  transition: border-color 0.15s var(--e-snap), background 0.15s var(--e-snap),
+              transform 0.25s var(--e-out);
+}
+/* The rail list is rebuilt on every snapshot — animate only *newly added*
+   councillors (the rest would replay the entrance each cycle and flash). */
+.agent-chip.is-new { animation: chip-in 0.4s var(--e-out); }
+/* Stance peek: clicking a councillor's row expands a private-stance line
+   under it (collapsed by default). The chip becomes a two-row flex column
+   while expanded so the stance sits directly under the name row. */
+.agent-chip { cursor: pointer; }
+/* The chip is a flex COLUMN so the stance peek can sit under the row. But the
+   row itself must be a flex ROW — otherwise its children (swatch, name, ctx,
+   −) fall into block flow and stack on separate lines (the "3 lines per
+   councillor" bug). Keep the base gap/padding on the chip, not the row. */
+/* Stretch the row to the chip's width (the chip is a flex container with the
+   default align-items:stretch, but be explicit so the − sits at the right
+   edge). flex:1 on the name then pushes ctx + − to the right. */
+.agent-chip .chip-row { display: flex; align-items: center; gap: 9px; align-self: stretch; width: 100%; }
+.agent-chip .stance-peek {
+  display: none; width: 100%; padding: 6px 2px 2px;
+  font-size: 0.857rem; font-style: italic; color: var(--muted);
+  border-top: 1px dashed var(--border-soft); margin-top: 6px;
+}
+.agent-chip.stance-open { flex-direction: column; align-items: stretch; cursor: default; }
+/* The row is already a flex row (see above); when open it just needs to span
+   the full chip width so the stance peek aligns under it. */
+.agent-chip.stance-open .chip-row { width: 100%; }
+.agent-chip.stance-open .stance-peek { display: block; animation: chip-in 0.25s var(--e-out); }
+.agent-chip.stance-open:hover { border-color: var(--muted); }
+@keyframes chip-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: none; }
+}
+.agent-chip:hover { border-color: var(--muted); background: var(--surface3); }
+.agent-chip .swatch { width: 10px; height: 10px; border-radius: 3px; flex-shrink: 0; }
+/* The name takes the free space so the context bar/% and the − button are
+   pushed to the right edge (one line: swatch · name ··· bar % · −). */
+.agent-chip .aname { font-weight: 600; flex: 1 1 auto; min-width: 0; }
+.agent-chip .placeholder { flex: 1 1 auto; min-width: 0; }
+.agent-chip .placeholder { color: var(--muted); font-style: italic; font-weight: 400; font-size: 0.857rem; }
+.agent-chip .speaking { margin-left: auto; font-size: 0.714rem; color: var(--accent); }
+.agent-chip .ctx { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.agent-chip .ctx .bar { width: 44px; height: 4px; background: var(--bg); border-radius: 2px; overflow: hidden; }
+.agent-chip .ctx .bar > i { display: block; height: 100%; background: var(--accent); transition: width 0.3s var(--e-snap); }
+.agent-chip .ctx.warn > i { background: var(--yellow); }
+.agent-chip .ctx.hot > i { background: var(--red); }
+.agent-chip .ctx .pct { font-size: 0.643rem; color: var(--faint); min-width: 26px; text-align: right; font-family: var(--font-mono); }
+.agent-chip .compacted { font-size: 0.643rem; color: var(--purple); background: var(--compact-bg); border: 1px solid var(--compact-border); border-radius: 4px; padding: 1px 5px; letter-spacing: 0.04em; }
+.rail-hint { font-size: 0.786rem; color: var(--faint); line-height: 1.5; }
+
+/* ── Chat: the floor ─────────────────────────────────────── */
+#chatWrap { flex: 1; display: flex; flex-direction: column; min-width: 0; background: var(--ground); }
+#chat {
+  flex: 1; overflow-y: auto;
+  padding: 28px clamp(16px, 6vw, 72px) 20px;
+  display: flex; flex-direction: column; gap: 20px;
+}
+#chat::-webkit-scrollbar, #rail::-webkit-scrollbar { width: 10px; }
+#chat::-webkit-scrollbar-thumb, #rail::-webkit-scrollbar-thumb {
+  background: var(--border); border-radius: 5px; border: 3px solid transparent; background-clip: content-box;
+}
+.msg { display: flex; gap: 12px; max-width: 88%; animation: msg-in 0.4s var(--e-out); }
+@keyframes msg-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: none; }
+}
+.msg .avatar {
+  width: 42px; height: 42px; border-radius: 50%; flex-shrink: 0; margin-top: 2px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 0.857rem; font-weight: 700; color: #fff; letter-spacing: 0.03em;
+  border: 1px solid color-mix(in srgb, #000 20%, transparent);
+  overflow: hidden;
+  box-shadow: 0 2px 6px var(--shadow-soft);
+}
+.msg .avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.msg .avatar.gone { opacity: 0.5; }
+.msg .name.gone { font-style: italic; }
+.msg .name.gone::after { content: " · left"; font-size: 0.714rem; color: var(--faint); font-style: normal; margin-left: 4px; }
+.speak-btn {
+  margin-top: 5px; background: none; border: 1px solid var(--border);
+  color: var(--muted); border-radius: 999px; cursor: pointer;
+  font-size: 0.714rem; font-family: var(--font-mono); padding: 3px 9px;
+  transition: border-color 0.15s var(--e-snap), color 0.15s var(--e-snap), transform 0.1s var(--e-press);
+}
+.speak-btn:hover { border-color: var(--accent); color: var(--accent); }
+.speak-btn:active { transform: scale(0.94); }
+.speak-btn.playing { border-color: var(--accent); color: var(--accent); animation: pulse 1.1s infinite; }
+#voiceToggle.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.msg .body { min-width: 0; }
+.msg .head { margin-bottom: 5px; display: flex; gap: 8px; align-items: baseline; }
+.msg .head .name { font-weight: 600; font-size: 0.929rem; letter-spacing: 0.01em; }
+.msg .head .ts { font-family: var(--font-mono); font-size: 0.714rem; color: var(--faint); }
+.msg .bubble {
+  background: var(--surface); border: 1px solid var(--border-soft);
+  border-radius: 3px 12px 12px 12px; padding: 11px 15px; font-size: 1.0rem; line-height: 1.6;
+  white-space: pre-wrap; word-wrap: break-word;
+  box-shadow: 0 1px 3px var(--shadow-soft);
+  transition: border-color 0.15s var(--e-snap);
+}
+.msg:hover .bubble { border-color: var(--border); }
+.msg .meta { display: flex; gap: 8px; margin-top: 5px; align-items: center; }
+.msg .meta button {
+  background: none; border: none; color: var(--faint); cursor: pointer;
+  font-size: 0.786rem; font-family: inherit; padding: 0 2px;
+  transition: color 0.15s var(--e-snap);
+}
+.msg .meta button:hover { color: var(--accent); }
+.msg .meta button.del:hover { color: var(--red); }
+.msg.mine { align-self: flex-end; flex-direction: row-reverse; }
+.msg.mine .head { justify-content: flex-end; }
+.msg.mine .bubble {
+  background: var(--user-bubble); border-color: var(--user-border);
+  border-radius: 12px 3px 12px 12px; color: var(--on-user);
+}
+.msg.mine .meta { justify-content: flex-end; }
+.msg.user-editing .bubble { display: none; }
+.msg.user-editing .editbox { display: block; }
+.editbox {
+  width: 100%; background: var(--surface2); color: var(--text);
+  border: 1px solid var(--accent); border-radius: 8px; padding: 10px 13px;
+  font-size: 1.0rem; font-family: inherit; resize: vertical; min-height: 60px; line-height: 1.5;
+  box-shadow: 0 0 0 3px var(--accent-soft); outline: none;
+}
+.msg .thinking {
+  font-size: 0.857rem; color: var(--muted); font-style: italic;
+  animation: pulse 1.4s infinite; padding: 8px 0;
+}
+/* Empty floor — the invitation */
+#chatEmpty {
+  margin: auto; text-align: center; max-width: 420px; padding: 40px 24px;
+  display: flex; flex-direction: column; align-items: center; gap: 14px;
+}
+#chatEmpty .sigil { font-family: var(--font-display); font-size: 3.857rem; color: var(--accent); line-height: 1; }
+#chatEmpty h2 { font-family: var(--font-display); font-weight: 600; font-size: 1.714rem; letter-spacing: -0.01em; }
+#chatEmpty p { font-size: 0.929rem; color: var(--muted); line-height: 1.7; }
+#statusLine {
+  font-size: 0.857rem; color: var(--muted); font-style: italic;
+  padding: 4px clamp(16px, 6vw, 72px); min-height: 24px; text-align: center;
+}
+#statusLine.err { color: var(--red); font-style: normal; font-family: var(--font-mono); font-size: 0.786rem; }
+
+/* ── Composer ────────────────────────────────────────────── */
+#composerResize {
+  position: relative; height: 7px; flex-shrink: 0; cursor: row-resize;
+  background: var(--surface); touch-action: none;
+  display: flex; align-items: center; justify-content: center;
+  transition: background 0.15s var(--e-snap);
+}
+#composerResize::after { content: ""; height: 2px; width: 34px; border-radius: 2px; background: transparent; transition: background 0.15s var(--e-snap), width 0.15s var(--e-snap); }
+#composerResize:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+#composerResize:hover::after, body.composer-resizing #composerResize::after { background: var(--accent); width: 52px; }
+body.composer-resizing { cursor: row-resize; user-select: none; }
+#composer {
+  display: flex; gap: 10px; align-items: flex-end;
+  padding: 14px clamp(16px, 6vw, 72px) 18px;
+  border-top: 1px solid var(--border-soft); background: var(--surface); flex-shrink: 0;
+  min-height: var(--composer-h, 64px);
+}
+#composer .composer-toggle {
+  order: -1; display: inline-flex; align-items: center; justify-content: center;
+  background: none; border: 1px solid var(--border); border-radius: 999px;
+  padding: 8px 11px; color: var(--muted); cursor: pointer; margin-right: auto;
+  transition: border-color 0.15s var(--e-snap), color 0.15s var(--e-snap), transform 0.1s var(--e-press);
+}
+#composer .composer-toggle .chev { width: 16px; height: 16px; transition: transform 0.28s var(--e-out); }
+#composer .composer-toggle:hover { border-color: var(--accent); color: var(--accent); }
+#composer .composer-toggle:active { transform: scale(0.96); }
+/* hidden: a thin, TAP-anywhere bar at the bottom. The whole bar is a clickable
+   affordance to expand (touch-friendly); the chevron is enlarged + centred so
+   it's an obvious "tap to bring back" indicator. */
+#chatWrap.composer-hidden #composerResize { display: none; }
+#chatWrap.composer-hidden #composer {
+  position: relative;
+  min-height: 0; height: 44px; padding: 0;
+  overflow: hidden; border-top: 1px solid var(--border-soft);
+  cursor: pointer; background: var(--surface);
+}
+#chatWrap.composer-hidden #composer:hover { background: var(--surface2); }
+/* Hide everything except the toggle. TWO rules, both scoped to the button's
+   SIBLINGS with the child combinator `>`:
+
+   #composer > :not(.composer-toggle)  — the textarea + Send button.
+
+   The old rule was `#composer :not(.composer-toggle)` (DESCENDANT combinator),
+   which also matched the `<svg>` *inside* the toggle button (the svg is a
+   child of the button, not the button) and set it to display:none — so the
+   collapsed bar showed an empty pill with no arrow. `>` fixes that: it hides
+   only direct children that aren't the toggle, leaving the arrow intact.
+
+   (Keep `:not()` to a SIMPLE selector — a compound form is Selectors-L4-only
+   and some browsers reject the whole rule.) */
+#chatWrap.composer-hidden #composer > :not(.composer-toggle) { display: none; }
+#chatWrap.composer-hidden #composer .composer-toggle {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  /* Explicit inline-flex sizing so the arrow paints even if the sibling-hiding
+     rule above is dropped (e.g. a browser rejecting the :not() form) — the
+     button must never be an empty oval. */
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 48px; height: 36px; box-sizing: border-box;
+  margin: 0; order: 0; background: var(--surface2);
+  border: 1px solid var(--border); border-radius: 999px;
+  color: var(--text); cursor: pointer;
+  box-shadow: 0 2px 8px var(--shadow-soft);
+}
+#chatWrap.composer-hidden #composer .composer-toggle:hover { border-color: var(--accent); color: var(--accent); }
+#chatWrap.composer-hidden #composer .composer-toggle .chev { width: 20px; height: 20px; transform: rotate(180deg); }
+#userInput {
+  flex: 1; background: var(--surface2); color: var(--text);
+  border: 1px solid var(--border); border-radius: 10px;
+  padding: 11px 14px; font-size: 1.0rem; font-family: inherit; line-height: 1.5;
+  outline: none; resize: none;
+  /* grow with content up to the composer's height, then scroll */
+  min-height: 0; max-height: 100%; overflow-y: auto;
+  transition: border-color 0.15s var(--e-snap), box-shadow 0.2s var(--e-snap), background 0.15s var(--e-snap);
+}
+#userInput::placeholder { color: var(--faint); font-style: italic; }
+#userInput:focus {
+  border-color: var(--accent); background: var(--surface3);
+  box-shadow: 0 0 0 3px var(--accent-soft), 0 4px 14px var(--shadow-soft);
+}
+
+/* ── Right rail: settings ─────────────────────────────────── */
+#rightRail {
+  width: var(--rr-w, 264px); flex-shrink: 0; background: var(--surface);
+  /* Non-scrolling outer (so password-manager floating buttons — which anchor
+     to this element — never desync on scroll). The sections scroll inside
+     #rrScroll. */
+  border-left: 1px solid var(--border-soft);
+  padding: 18px 16px; display: flex; flex-direction: column; gap: 22px;
+  overflow: hidden; min-height: 0;
+  transition: width 0.25s var(--e-snap);
+}
+/* The sections scroll here. Right padding clears the scrollbar so the thumb
+   doesn't overlap the buttons/labels (which used to butt right up against it).
+   The rail's own padding (16px) already handles the left + top/bottom. */
+#rrScroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 22px; padding-right: 10px; margin-right: -10px; }
+#rrScroll::-webkit-scrollbar { width: 10px; }
+#rrScroll::-webkit-scrollbar-thumb {
+  background: var(--border); border-radius: 5px; border: 3px solid transparent; background-clip: content-box;
+}
+#main.rr-collapsed #rightRail { width: 0; padding: 0; border-left: none; overflow: hidden; }
+#rrResize {
+  position: absolute; top: 0; right: var(--rr-w, 264px); width: 7px; height: 100%;
+  transform: translateX(50%); cursor: col-resize; z-index: 10; touch-action: none;
+  display: flex; align-items: center; justify-content: center;
+  transition: background 0.15s var(--e-snap);
+}
+#rrResize::after { content: ""; width: 2px; height: 34px; border-radius: 2px; background: transparent; transition: background 0.15s var(--e-snap), height 0.15s var(--e-snap); }
+#rrResize:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+#rrResize:hover::after, body.rr-resizing #rrResize::after { background: var(--accent); height: 52px; }
+body.rr-resizing { cursor: col-resize; user-select: none; }
+#main.rr-collapsed #rrResize { display: none; }
+#rightRail .rr-field { display: flex; flex-direction: column; gap: 7px; }
+#rightRail .rr-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+#rightRail .rr-row .rail-label { flex: 1; }
+.rail-mono { font-family: var(--font-mono); font-size: 0.786rem; color: var(--muted); }
+#ctxOverride { width: 100%; box-sizing: border-box; margin-top: 4px; background: var(--surface2); color: var(--text);
+  border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 0.857rem; font-family: var(--font-mono); outline: none; }
+#ctxOverride:focus { border-color: var(--accent); }
+.rr-actions { display: flex; gap: 8px; }
+.rr-actions .btn { flex: 1; padding: 8px 10px; font-size: 0.857rem; }
+/* Audio → available-voices picker: a wrapping set of toggle chips, collapsed
+   by default into a dropdown so it doesn't eat the rail. */
+.vp-count { font-family: var(--font-mono); font-size: 0.714rem; color: var(--faint); }
+.vp-head-actions { display: inline-flex; gap: 4px; }
+.vp-head-actions .btn.iconbtn { font-size: 0.714rem; padding: 3px 7px; }
+/* The "all" toggle: pressed/selected when every voice is on. */
+#vpAll.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.voice-picker {
+  display: flex; flex-wrap: wrap; gap: 6px;
+  max-height: 0; overflow: hidden; opacity: 0;
+  transition: max-height 0.22s var(--e-snap), opacity 0.16s var(--e-snap), margin-top 0.22s var(--e-snap);
+  margin-top: 0;
+}
+#vpWrap.open .voice-picker { max-height: 220px; overflow-y: auto; opacity: 1; margin-top: 8px; }
+.voice-chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 5px 9px; border-radius: 999px; cursor: pointer; user-select: none;
+  font-size: 0.786rem; font-family: var(--font-mono); color: var(--text);
+  background: var(--surface2); border: 1px solid var(--border);
+  transition: background 0.12s var(--e-snap), border-color 0.12s var(--e-snap), opacity 0.12s;
+}
+.voice-chip:hover { border-color: var(--accent); }
+.voice-chip .vc-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--faint); }
+.voice-chip.off { opacity: 0.42; }
+.voice-chip.off .vc-dot { background: transparent; box-shadow: inset 0 0 0 1px var(--faint); }
+.voice-chip.on .vc-dot { background: var(--accent); }
+input[type="range"].fs {
+  -webkit-appearance: none; appearance: none; width: 100%; height: 4px;
+  background: var(--border); border-radius: 2px; outline: none; cursor: pointer;
+}
+input[type="range"].fs::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; width: 14px; height: 14px;
+  border-radius: 50%; background: var(--accent); border: 2px solid var(--bg);
+  box-shadow: 0 1px 3px var(--shadow); cursor: pointer;
+  transition: transform 0.12s var(--e-press);
+}
+input[type="range"].fs::-webkit-slider-thumb:hover { transform: scale(1.15); }
+input[type="range"].fs::-moz-range-thumb {
+  width: 14px; height: 14px; border-radius: 50%; background: var(--accent);
+  border: 2px solid var(--bg); cursor: pointer;
+}
+input[type="file"].hidden { display: none; }
+
+/* ── Responsive: the rails become overlays ───────────────── */
+#railToggle, #railToggleR { display: none; }
+@media (min-width: 821px) {
+  #railToggle, #railToggleR {
+    display: inline-flex; width: 32px; height: 32px; padding: 0;
+    border-radius: 8px; background: none; color: var(--muted);
+    border: 1px solid var(--border); font-size: 1.071rem;
+    align-items: center; justify-content: center; flex-shrink: 0;
+    transition: border-color 0.15s var(--e-snap), color 0.15s var(--e-snap), transform 0.1s var(--e-press);
+  }
+  #railToggle:hover, #railToggleR:hover { border-color: var(--accent); color: var(--accent); }
+  #railToggle:active, #railToggleR:active { transform: scale(0.92); }
+}
+#llmText { max-width: 340px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 820px) {
+  #topbar { padding: 12px 16px; gap: 12px; }
+  #topbar h1 { font-size: 1.429rem; }
+  #topbar .sub { display: none; }
+  #railToggle, #railToggleR {
+    display: inline-flex; width: 32px; height: 32px; padding: 0;
+    border-radius: 8px; background: none; color: var(--muted);
+    border: 1px solid var(--border); font-size: 1.143rem;
+    align-items: center; justify-content: center;
+    transition: border-color 0.15s var(--e-snap), color 0.15s var(--e-snap);
+  }
+  #railToggle:hover, #railToggleR:hover { border-color: var(--accent); color: var(--accent); }
+  #main { position: relative; }
+  #rail {
+    position: absolute; z-index: 20; top: 0; left: 0; bottom: 0;
+    width: min(324px, 86vw);
+    transform: translateX(-104%);
+    transition: transform 0.28s var(--e-out);
+    box-shadow: 12px 0 32px var(--shadow);
+    background: var(--surface);
+  }
+  #main.rail-open #rail { transform: none; }
+  #rightRail {
+    position: absolute; z-index: 20; top: 0; right: 0; bottom: 0;
+    width: min(280px, 86vw);
+    transform: translateX(104%);
+    transition: transform 0.28s var(--e-out);
+    box-shadow: -12px 0 32px var(--shadow);
+    background: var(--surface);
+  }
+  #main.rr-open #rightRail { transform: none; }
+  #railScrim {
+    display: none; position: absolute; inset: 0; z-index: 15;
+    background: rgba(0, 0, 0, 0.4); cursor: pointer;
+    opacity: 0; transition: opacity 0.25s var(--e-snap);
+  }
+  #main.rail-open #railScrim, #main.rr-open #railScrim { display: block; opacity: 1; }
+  #chat { padding: 20px 16px 14px; }
+  #statusLine { padding: 4px 16px; }
+  #composer { padding: 12px 16px 14px; }
+  .msg { max-width: 100%; }
+}
+</style>
+</head>
+<body>
+
+<div id="topbar">
+  <button id="railToggle" title="Open the chamber bench" aria-label="Open the chamber bench">☰</button>
+  <div class="brand">
+    <h1><span class="mark">✦</span> Council</h1>
+    <span class="sub">a chamber for many minds</span>
+  </div>
+  <div class="controls">
+    <button class="btn primary" id="startBtn"><span class="glyph">▶</span> Start</button>
+    <button class="btn" id="stopBtn" disabled><span class="glyph">■</span> Stop</button>
+    <button class="btn" id="nextBtn">Next turn</button>
+    <button class="btn danger" id="resetBtn">Reset</button>
+  </div>
+  <div id="llmBadge"><span class="dot" id="llmDot"></span><span id="llmText">…</span></div>
+  <button id="railToggleR" title="Collapse / expand the panel" aria-label="Collapse or expand the settings panel">☰</button>
+</div>
+
+<div id="main">
+  <div id="railScrim"></div>
+  <div id="railResize" title="Drag to resize the bench"></div>
+  <div id="rrResize" title="Drag to resize the panel"></div>
+  <div id="rail">
+    <div class="rail-section">
+      <div class="rail-head"><span>Council</span><span class="chev">▾</span></div>
+      <div class="rail-body">
+        <label class="rail-label" for="titleInput">Title</label>
+        <input id="titleInput" type="text" placeholder="Untitled council">
+        <label class="rail-label" for="topicInput">Topic
+          <button id="rollTopicBtn" class="rail-shuffle" title="Invent a fresh topic (and title) with the LLM — or complete whichever is missing" aria-label="Invent or complete the topic and title">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>
+          </button>
+        </label>
+        <textarea id="topicInput" class="rail-area" placeholder="What is the council discussing?"></textarea>
+      </div>
+    </div>
+
+    <div class="rail-section" id="councillorsSection">
+      <div class="rail-head">
+        <span>Councillors</span>
+        <span class="rail-head-actions">
+          <button id="agentPlus" class="rail-mini" title="Add a councillor (1–12)">+</button>
+          <button id="agentReroll" class="rail-mini" title="Re-roll the councillors’ identities (new names; the old ones are marked ‘left’)" aria-label="Re-roll identities">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+          </button>
+          <span class="chev">▾</span>
+        </span>
+      </div>
+      <div class="rail-body" id="agentList">
+        <div class="rail-hint">Each councillor is drawn a letter of the alphabet in round-robin and picks a name on it — plus a private principle it'll never say out loud. Click a councillor to peek at its principle.</div>
+      </div>
+    </div>
+
+    <div class="rail-section">
+      <div class="rail-head"><span>Common system prompt</span><span class="chev">▾</span></div>
+      <div class="rail-body">
+        <textarea id="promptInput" class="rail-area" placeholder="Instructions shared by every councillor…"></textarea>
+      </div>
+    </div>
+  </div>
+
+  <div id="chatWrap">
+    <div id="chat"></div>
+    <div id="statusLine"></div>
+    <div id="composerResize" title="Drag to resize the input"></div>
+    <div id="composer">
+      <button id="composerToggle" class="composer-toggle" title="Hide the input" aria-label="Hide the input">
+        <svg class="chev" viewBox="0 0 24 24" aria-hidden="true">
+          <!-- down arrow when shown (click to hide); rotates to up-arrow when
+               collapsed (click to show). An arrow, not a chevron: clearer
+               "direction" cue for the expand/collapse action.
+               The stroke attrs live on the shapes, not the root <svg> — some
+               browser builds drop inherited presentation attributes from the
+               svg element itself and the arrow then paints as nothing. -->
+          <line x1="12" y1="5" x2="12" y2="19" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          <polyline points="18 13 12 19 6 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </button>
+      <textarea id="userInput" rows="1" placeholder="Speak to the council… (Enter to send, Shift+Enter for newline)"></textarea>
+      <button class="btn primary" id="sendBtn">Send</button>
+    </div>
+  </div>
+
+  <div id="rightRail">
+    <div id="rrScroll">
+    <div class="rail-section">
+      <div class="rail-head"><span>Name</span></div>
+      <div class="rail-body">
+        <input id="nameInput" type="text" placeholder="You">
+      </div>
+    </div>
+
+    <!-- Chat History: getting the transcript in/out -->
+    <div class="rail-section">
+      <div class="rail-head"><span>Chat History</span></div>
+      <div class="rail-body">
+        <div class="rr-actions">
+          <button class="btn" id="saveBtn" title="Export a transcript (JSON)">💾 Save</button>
+          <button class="btn" id="loadBtn" title="Import a transcript (JSON)">📂 Load</button>
+        </div>
+        <input type="file" class="hidden" id="loadFile" accept="application/json,.json">
+        <div class="rail-hint">Export or import a transcript (JSON).</div>
+      </div>
+    </div>
+
+    <!-- Display: how it looks -->
+    <div class="rail-section">
+      <div class="rail-head"><span>Display</span></div>
+      <div class="rail-body">
+        <div class="rr-row">
+          <label class="rail-label" for="fsSizer">Text size</label>
+          <span id="fsVal" style="font-family:var(--font-mono);font-size:0.714rem;color:var(--faint)">100%</span>
+        </div>
+        <!-- Slider is in PERCENT (50–200) so the number shown == the readout.
+             (It used to be in px, 7–28 — a stale localStorage value from that
+             era would have read as a bogus %.) Step 5% = 0.7px. -->
+        <input type="range" class="fs" id="fsSizer" min="50" max="200" step="5" value="100">
+        <div class="rr-row">
+          <span class="rail-label">Theme</span>
+          <button class="btn iconbtn" id="themeBtn" title="Toggle light / dark mode">🌙</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Audio: speaking voices + which voices the council may use -->
+    <div class="rail-section">
+      <div class="rail-head"><span>Audio</span></div>
+      <div class="rail-body">
+        <button class="btn" id="voiceToggle" style="width:100%" title="Toggle speaking voices (each councillor has its own voice)">🔊 voices</button>
+        <!-- Available voices: a collapsed dropdown so it doesn't eat the rail. -->
+        <div class="vp-wrap" id="vpWrap">
+          <div class="rr-row" style="margin-top:12px">
+            <span class="rail-label" id="vpLabel" title="Choose which voices the council may use. New councillors draw from this set." style="cursor:pointer">Available voices <span id="vpCount" class="vp-count"></span></span>
+            <span class="vp-head-actions">
+              <button class="btn iconbtn" id="vpAll" title="Select / deselect every voice">all</button>
+              <button class="btn iconbtn" id="vpToggle" title="Show / hide the list" style="font-size:11px">▾</button>
+            </span>
+          </div>
+          <div id="voicePicker" class="voice-picker" title="Choose which voices the council may use. New councillors draw from this set."></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- The model: provider (who), context (how much) -->
+    <div class="rail-section">
+      <div class="rail-head"><span>LLM provider</span></div>
+      <div class="rail-body">
+        <label class="rail-label" for="llmUrlInput">Endpoint</label>
+        <input id="llmUrlInput" type="text" placeholder="http://localhost:8020/v1/chat/completions" spellcheck="false">
+        <label class="rail-label" for="llmKeyInput">API key</label>
+        <input id="llmKeyInput" type="password" placeholder="leave blank for no key" autocomplete="off">
+        <label class="rail-label" for="llmModelInput">Model</label>
+        <input id="llmModelInput" type="text" placeholder="local-model" spellcheck="false">
+        <div class="rr-actions">
+          <button class="btn" id="llmTestBtn" title="Probe the endpoint without saving">Test</button>
+          <button class="btn primary" id="llmSaveBtn" title="Save the provider (remembered in this browser, re-applied on each load)">Save</button>
+        </div>
+        <div class="rail-hint" id="llmStatus">Points at the local model by default. Save a different endpoint (OpenAI, Hugging Face, …) and the council uses it immediately.</div>
+      </div>
+    </div>
+
+    <div class="rail-section">
+      <div class="rail-head"><span>Context</span></div>
+      <div class="rail-body">
+        <div class="rr-row">
+          <label class="rail-label" for="ctxSize">Model window</label>
+          <span id="ctxSizeVal" class="rail-mono" title="Tokens in the active model's context window">—</span>
+        </div>
+        <label class="rail-label" for="ctxOverride">Override (tokens)</label>
+        <input id="ctxOverride" type="number" min="0" step="1" placeholder="auto-detect" title="Manually set the context window; blank = auto-detect from the model">
+        <div class="rr-row" style="margin-top:10px">
+          <label class="rail-label" for="ctxTrigger">Compact at</label>
+          <span id="ctxTriggerVal" class="rail-mono">75%</span>
+        </div>
+        <input type="range" class="fs" id="ctxTrigger" min="50" max="95" step="1" value="75" title="Compact a councillor's private memory when its prompt reaches this % of the model window">
+        <div class="rail-hint" id="ctxStatus"></div>
+      </div>
+    </div>
+    </div><!-- /rrScroll -->
+  </div>
+</div>
+
+<script>
+'use strict';
+
+const $ = id => document.getElementById(id);
+const chatEl = $('chat');
+const state = {
+  agents: [],       // [{slot, name, named, voice, avatar, ctx_frac, compacted}]
+  agentsBySlot: {}, // slot -> agent
+  messages: [],     // [{id, who, name, text, ts, mine, seq}]
+  title: '',        // council title (mirrored from /api/state; guards the fresh-load roll)
+  topic: '',        // council topic (same — the truly-blank floor check reads these)
+  running: false,
+  turning: false,
+  error: null,
+  maxAgents: 12,
+  lastSeq: -1,
+  voicesOn: false,  // the 🔊 toggle (also a server-side flag; see /api/voices)
+  userName: '',     // the human's display name ("" -> "You")
+  pendingAgentSlots: new Set(),  // slots mid-turn (show "thinking")
+  localBusy: null,  // 'roll-topic' | 'reroll' while a local LLM action is in flight
+};
+function agentForSlot(slot) { return state.agentsBySlot[slot] || null; }
+
+const AGENT_COLORS = ['#58a6ff','#bc8cff','#3fb950','#db6d28','#f85149','#d29922','#2ea043','#db61a2','#39c5cf','#a371f7'];
+function agentColor(slot) { return AGENT_COLORS[slot % AGENT_COLORS.length]; }
+function initials(name) {
+  return name.split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase();
+}
+
+// ── Theme (light / dark) ──
+function currentTheme() { return document.documentElement.dataset.theme || 'dark'; }
+function applyTheme(t) {
+  document.documentElement.dataset.theme = t;
+  localStorage.setItem('council-theme', t);
+  const btn = $('themeBtn');
+  btn.textContent = t === 'dark' ? '🌙' : '☀️';
+  btn.title = t === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
+}
+applyTheme(currentTheme());
+$('themeBtn').addEventListener('click', () => {
+  applyTheme(currentTheme() === 'dark' ? 'light' : 'dark');
+});
+
+// ── Layout preferences (persisted; applied before boot) ──
+function applyPrefs() {
+  const rw = parseInt(localStorage.getItem('council-railw'), 10);
+  if (rw >= 240 && rw <= 520) document.documentElement.style.setProperty('--rail-w', rw + 'px');
+  if (localStorage.getItem('council-rail-collapsed') === '1') $('main').classList.add('rail-collapsed');
+  const rrw = parseInt(localStorage.getItem('council-rrw'), 10);
+  if (rrw >= 200 && rrw <= 480) document.documentElement.style.setProperty('--rr-w', rrw + 'px');
+  if (localStorage.getItem('council-rr-collapsed') === '1') $('main').classList.add('rr-collapsed');
+  // If the rail restored collapsed, hide any lingering password-manager button.
+  setTimeout(hideKeePassxcButton, 0);
+  const cw = parseInt(localStorage.getItem('council-compw'), 10);
+  if (cw >= 60 && cw <= 300) $('chatWrap').style.setProperty('--composer-h', cw + 'px');
+  if (localStorage.getItem('council-comp-hidden') === '1') $('chatWrap').classList.add('composer-hidden');
+  const fs = parseInt(localStorage.getItem('council-fs'), 10);
+  if (fs >= 50 && fs <= 200) setFontSize(fs);
+  // A stale value (e.g. a leftover px-era number) is ignored → default 100%.
+}
+function setFontSize(pct) {
+  // pct is the percentage of the 14px default (50–200).
+  document.documentElement.style.setProperty('--fs', (pct / 100).toFixed(3));
+  localStorage.setItem('council-fs', String(pct));
+  syncFontUI(pct);
+}
+function syncFontUI(pct) {
+  const s = $('fsSizer'); if (s) s.value = String(Math.round(pct));
+  const v = $('fsVal'); if (v) v.textContent = Math.round(pct) + '%';
+}
+applyPrefs();
+document.addEventListener('DOMContentLoaded', applyPrefs);
+// sync the composer-toggle title with the persisted hidden state
+if ($('chatWrap').classList.contains('composer-hidden')) {
+  $('composerToggle').title = 'Show the input';
+  $('composerToggle').setAttribute('aria-label', 'Show the input');
+}
+
+// ── Rails: collapse, resize, mobile overlay ──
+const mainEl = $('main');
+$('railToggle').addEventListener('click', () => {
+  const collapsed = !mainEl.classList.contains('rail-collapsed');
+  mainEl.classList.toggle('rail-collapsed', collapsed);
+  localStorage.setItem('council-rail-collapsed', collapsed ? '1' : '0');
+});
+// KeePassXC (and other password managers) attach a *floating* entry button to
+// the API-key field (a position-absolute sibling). It desyncs when the rail
+// scrolls and lingers after the rail collapses. We can't stop the extension
+// adding it, but we can hide it whenever the rail is collapsed (it re-appears
+// when re-expanded, and the field itself scrolls inside #rrScroll now).
+function hideKeePassxcButton() {
+  if (!mainEl.classList.contains('rr-collapsed')) return;
+  // The rail is width:0 when collapsed, so nothing *inside* it is visible;
+  // a lingering password-manager button is a position:absolute/fixed sibling
+  // that overlaps the (now-empty) rail column. Hide only such a button that
+  // sits in the rail's horizontal band and has no text (an icon button).
+  const rr = document.getElementById('rightRail');
+  if (!rr) return;
+  const railLeft = rr.getBoundingClientRect().left;
+  const w = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--rr-w')) || 264;
+  document.querySelectorAll('[id^="kp"], [class*="keepassxc"], [id*="keepass"]').forEach(el => { el.style.display = 'none'; });
+}
+$('railToggleR').addEventListener('click', () => {
+  const collapsed = !mainEl.classList.contains('rr-collapsed');
+  mainEl.classList.toggle('rr-collapsed', collapsed);
+  localStorage.setItem('council-rr-collapsed', collapsed ? '1' : '0');
+  hideKeePassxcButton();
+});
+(() => {
+  const handle = $('railResize');
+  let dragging = false, startX = 0, startW = 0;
+  handle.addEventListener('pointerdown', e => {
+    if (mainEl.classList.contains('rail-collapsed')) {
+      // starting a drag from the collapsed state: expand first
+      mainEl.classList.remove('rail-collapsed');
+      localStorage.setItem('council-rail-collapsed', '0');
+    }
+    dragging = true; startX = e.clientX;
+    startW = document.querySelector('#rail').getBoundingClientRect().width;
+    document.body.classList.add('resizing');
+    handle.setPointerCapture(e.pointerId);
+    e.preventDefault();
+  });
+  handle.addEventListener('pointermove', e => {
+    if (!dragging) return;
+    const w = Math.max(240, Math.min(520, startW + (e.clientX - startX)));
+    document.documentElement.style.setProperty('--rail-w', w + 'px');
+  });
+  const end = () => {
+    if (!dragging) return;
+    dragging = false;
+    document.body.classList.remove('resizing');
+    const w = parseInt(document.documentElement.style.getPropertyValue('--rail-w')) || 324;
+    localStorage.setItem('council-railw', String(w));
+  };
+  handle.addEventListener('pointerup', end);
+  handle.addEventListener('pointercancel', end);
+})();
+// Right rail: drag the left edge to widen / thin it.
+(() => {
+  const handle = $('rrResize');
+  let dragging = false, startX = 0, startW = 0;
+  handle.addEventListener('pointerdown', e => {
+    if (mainEl.classList.contains('rr-collapsed')) {
+      mainEl.classList.remove('rr-collapsed');
+      localStorage.setItem('council-rr-collapsed', '0');
+    }
+    dragging = true; startX = e.clientX;
+    startW = document.querySelector('#rightRail').getBoundingClientRect().width;
+    document.body.classList.add('rr-resizing');
+    handle.setPointerCapture(e.pointerId);
+    e.preventDefault();
+  });
+  handle.addEventListener('pointermove', e => {
+    if (!dragging) return;
+    // right rail grows to the left, so wider = less x
+    const w = Math.max(200, Math.min(480, startW - (e.clientX - startX)));
+    document.documentElement.style.setProperty('--rr-w', w + 'px');
+  });
+  const end = () => {
+    if (!dragging) return;
+    dragging = false;
+    document.body.classList.remove('rr-resizing');
+    const w = parseInt(document.documentElement.style.getPropertyValue('--rr-w')) || 264;
+    localStorage.setItem('council-rrw', String(w));
+  };
+  handle.addEventListener('pointerup', end);
+  handle.addEventListener('pointercancel', end);
+})();
+// Bottom rail (composer): drag the top edge to make the input taller /
+// shorter. `--composer-h` sets the composer's min-height (the textarea then
+// grows to fill it). Measure the COMPOSER, not the whole chatWrap.
+(() => {
+  const handle = $('composerResize');
+  const wrap = $('chatWrap');
+  const composer = $('composer');
+  let dragging = false, startY = 0, startH = 0;
+  handle.addEventListener('pointerdown', e => {
+    dragging = true; startY = e.clientY;
+    startH = composer.getBoundingClientRect().height;
+    document.body.classList.add('composer-resizing');
+    handle.setPointerCapture(e.pointerId);
+    e.preventDefault();
+  });
+  handle.addEventListener('pointermove', e => {
+    if (!dragging) return;
+    const h = Math.max(60, Math.min(300, startH + (startY - e.clientY)));
+    wrap.style.setProperty('--composer-h', h + 'px');
+  });
+  const end = () => {
+    if (!dragging) return;
+    dragging = false;
+    document.body.classList.remove('composer-resizing');
+    const h = parseInt(wrap.style.getPropertyValue('--composer-h')) || 64;
+    localStorage.setItem('council-compw', String(h));
+    if (typeof autoresize === 'function') autoresize();
+  };
+  handle.addEventListener('pointerup', end);
+  handle.addEventListener('pointercancel', end);
+})();
+// Hide / restore the bottom rail (the human's input). The chevron rotates
+// (v -> ^) via CSS; we only toggle the wrapper's class + the title.
+function setComposerHidden(hidden) {
+  const wrap = $('chatWrap');
+  wrap.classList.toggle('composer-hidden', hidden);
+  localStorage.setItem('council-comp-hidden', hidden ? '1' : '0');
+  const btn = $('composerToggle');
+  btn.title = hidden ? 'Show the input' : 'Hide the input';
+  btn.setAttribute('aria-label', btn.title);
+  if (!hidden) $('userInput').focus();
+}
+// The chevron button hides the rail when shown; it also expands when hidden
+// (it sits inside the bar, so stop propagation to avoid a double toggle).
+$('composerToggle').addEventListener('click', (e) => {
+  e.stopPropagation();
+  setComposerHidden(!$('chatWrap').classList.contains('composer-hidden'));
+});
+// Touch-friendly: tap anywhere on the collapsed bar to bring the input back.
+$('composer').addEventListener('click', () => {
+  if ($('chatWrap').classList.contains('composer-hidden')) setComposerHidden(false);
+});
+$('railToggle').addEventListener('click', () => mainEl.classList.toggle('rail-open'));
+$('railToggleR').addEventListener('click', () => mainEl.classList.toggle('rr-open'));
+$('railScrim').addEventListener('click', () => mainEl.classList.remove('rail-open', 'rr-open'));
+document.addEventListener('keydown', e => { if (e.key === 'Escape') mainEl.classList.remove('rail-open', 'rr-open'); });
+
+// ── API ──
+async function api(path, opts = {}) {
+  const resp = await fetch(path, opts);
+  if (!resp.ok) throw new Error(`${path}: HTTP ${resp.status} ${(await resp.text()).slice(0, 120)}`);
+  return resp.json();
+}
+
+function applyState(d) {
+  state.agents = d.agents;
+  state.agentsBySlot = {};
+  for (const a of state.agents) state.agentsBySlot[a.slot] = a;
+  state.messages = d.messages;
+  // Mirror title + topic into `state` (not just the input boxes) so the
+  // truly-blank floor guard on load reads the real server values — otherwise
+  // state.title/state.topic are undefined and a message-less council re-rolls
+  // its topic on every refresh.
+  state.title = d.title || '';
+  state.topic = d.topic || '';
+  state.running = d.running;
+  state.turning = d.turning;
+  state.error = d.error;
+  state.maxAgents = d.max_agents || 12;
+  state.userName = d.user_name || '';
+  state.voicesOn = !!d.voices_on;
+  window.__ctx = d.context || null;
+  // --fs is a multiplier (1 = 100%); read it back as a percentage.
+  syncFontUI(parseFloat(document.documentElement.style.getPropertyValue('--fs')) * 100 || 100);
+  // Busy = continuous mode, a one-shot pass, or a local LLM action (roll-topic,
+  // re-roll) that hasn't come back yet. Stop is the kill-switch: it's
+  // pressable whenever *anything* is generating text (running / turning /
+  // localBusy) — it cancels the in-flight LLM call, aborts the pass, and stops
+  // the round-robin. The other triggers are disabled while busy.
+  const busy = state.running || state.turning || state.localBusy;
+  $('startBtn').disabled = busy;
+  $('stopBtn').disabled = !busy;
+  $('nextBtn').disabled = busy;
+  if (document.activeElement !== $('agentReroll')) $('agentReroll').disabled = busy;
+  if (document.activeElement !== $('rollTopicBtn')) $('rollTopicBtn').disabled = busy;
+  // The placeholder already says "Untitled council" — never paint the
+  // server-side sentinel into the input (it would double the text).
+  if (document.activeElement !== $('titleInput'))
+    $('titleInput').value = d.title && d.title.trim() !== 'Untitled council' ? d.title : '';
+  if (document.activeElement !== $('topicInput')) $('topicInput').value = d.topic;
+  if (document.activeElement !== $('promptInput')) $('promptInput').value = d.common_prompt;
+  if (document.activeElement !== $('nameInput')) $('nameInput').value = state.userName;
+  renderEmpty();
+  renderAgents();
+  renderNewMessages();
+  updateStatus();
+  syncCtxUI();
+}
+
+function renderEmpty() {
+  // The empty floor shows the invitation; once a message exists it's gone.
+  let el = $('chatEmpty');
+  if (state.messages.length === 0) {
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'chatEmpty';
+      el.innerHTML = `<div class="sigil">✦</div>
+        <h2>The floor is open</h2>
+        <p>Set the topic on the bench, then let them argue: <b>Start</b> runs
+        the council continuously, <b>Next turn</b> takes a single pass. Each
+        councillor holds a private principle that shapes how they argue — click
+        one on the left to peek at what they're really holding.</p>`;
+      chatEl.append(el);
+    }
+  } else if (el) el.remove();
+}
+
+function updateStatus() {
+  const el = $('statusLine');
+  const busy = state.running || state.turning || state.localBusy;
+  $('llmDot').className = 'dot ' + (busy ? 'busy' : (window.__llmUp ? 'up' : 'down'));
+  if (state.error) {
+    el.textContent = state.error;
+    el.className = 'err';
+    el.id = 'statusLine';
+    return;
+  }
+  el.className = '';
+  el.id = 'statusLine';
+  let base;
+  const hasTopic = (state.topic || '').trim() !== '';
+  if (state.running && !hasTopic) base = 'Choosing the topic…';
+  else if (state.turning && !hasTopic) base = 'Choosing the topic…';
+  else if (state.running) base = 'Council in session — agents respond in round-robin. Hit Stop to pause.';
+  else if (state.turning) base = 'One turn per councillor…';
+  else if (state.localBusy === 'roll-topic') {
+    const hasT = (state.title || '').trim() !== '' && state.title.trim() !== 'Untitled council';
+    const hasS = (state.topic || '').trim() !== '';
+    base = hasT && hasS ? 'Inventing a fresh topic and title…'
+         : hasT ? 'Inventing a topic to fit the title…'
+         : hasS ? 'Inventing a title to fit the topic…'
+         : 'Inventing a topic…';
+  }
+  else if (state.localBusy === 'reroll') base = 'Re-rolling the councillors…';
+  else if (state.messages.length === 0) base = '';
+  else base = '';
+  const ctx = window.__ctx || null;
+  if (ctx && ctx.max_frac >= 0.75) {
+    const note = `Context at ${Math.round(ctx.max_frac * 100)}% — a councillor will privately compact its memory so the chat can continue.`;
+    base = base ? base + ' ' : '';
+    el.textContent = base + note;
+  } else {
+    el.textContent = base;
+  }
+}
+
+function renderAgents() {
+  const list = $('agentList');
+  const prevSlots = new Set([...list.querySelectorAll('.agent-chip')].map(c => c.dataset.slot));
+  const frag = document.createDocumentFragment();
+  for (const a of state.agents) {
+    const chip = document.createElement('div');
+    chip.className = 'agent-chip' + (prevSlots.has(String(a.slot)) ? '' : ' is-new');
+    chip.dataset.slot = a.slot;
+    // The visible row (swatch, name, context, remove). Clicking the chip
+    // toggles the private-stance peek below it (only when named).
+    const row = document.createElement('div');
+    row.className = 'chip-row';
+    const swatch = document.createElement('span');
+    swatch.className = 'swatch';
+    // Colour is identity: use the server-assigned a.color (stable across
+    // reindexing) so the rail swatch matches the councillor's chat name.
+    // Unnamed (not yet drawn an identity) agents fall back to the slot palette.
+    swatch.style.background = a.color || agentColor(a.slot);
+    const nameEl = document.createElement('span');
+    if (a.named && a.name) {
+      nameEl.className = 'aname';
+      nameEl.textContent = a.name;
+    } else {
+      nameEl.className = 'placeholder';
+      nameEl.textContent = state.pendingAgentSlots.has(a.slot) ? 'choosing a name…' : 'councillor ' + (a.slot + 1);
+    }
+    row.append(swatch, nameEl);
+    if (a.compacted) {
+      const c = document.createElement('span');
+      c.className = 'compacted';
+      c.title = 'This councillor summarized the earlier discussion privately (hidden from you).';
+      c.textContent = 'compact';
+      row.append(c);
+    }
+    const ctx = document.createElement('span');
+    ctx.className = 'ctx';
+    const frac = a.ctx_frac || 0;
+    const pct = Math.round(frac * 100);
+    if (frac >= 0.9) ctx.classList.add('hot');
+    else if (frac >= 0.75) ctx.classList.add('warn');
+    ctx.title = `Context used: ${pct}% of the model window${frac >= 0.75 ? ' — will compact soon' : ''}`;
+    const bar = document.createElement('span');
+    bar.className = 'bar';
+    const fill = document.createElement('i');
+    fill.style.width = Math.min(100, pct) + '%';
+    bar.append(fill);
+    const pctEl = document.createElement('span');
+    pctEl.className = 'pct';
+    pctEl.textContent = pct + '%';
+    ctx.append(bar, pctEl);
+    row.append(ctx);
+    const rm = document.createElement('button');
+    rm.className = 'chip-remove';
+    rm.textContent = '−';
+    const canRemove = state.agents.length > 1;
+    rm.disabled = !canRemove;
+    rm.title = canRemove
+      ? `Remove this councillor${a.name ? ' (' + a.name + ')' : ''} and keep the others`
+      : 'At least one councillor is required';
+    rm.addEventListener('click', e => { e.stopPropagation(); removeAgent(a.slot, a.name, chip, rm); });
+    row.append(rm);
+    chip.append(row);
+    // Private-principle peek (collapsed by default; the principle is never in
+    // the agent's own prompt — this is the human's opt-in peek). It's a
+    // topic-agnostic value that shapes how they argue, not a position on the
+    // (not-yet-chosen) topic.
+    const peek = document.createElement('div');
+    peek.className = 'stance-peek';
+    peek.textContent = a.stance
+      ? `Private principle — ${a.stance}`
+      : 'No principle drawn yet (the councillor hasn\u2019t picked a name).';
+    chip.append(peek);
+    // Remember whether this chip was open before the re-render so the
+    // expanded state survives snapshots (only re-collapses on reset).
+    if (_stanceOpen.has(a.slot)) {
+      chip.classList.add('stance-open');
+      chip.title = 'Click to hide the private principle';
+    } else {
+      chip.title = a.named ? 'Click to peek at the private principle' : '';
+    }
+    chip.addEventListener('click', e => {
+      // The remove button stops propagation; everything else toggles the peek.
+      if (e.target.closest('.chip-remove')) return;
+      const nowOpen = !chip.classList.contains('stance-open');
+      chip.classList.toggle('stance-open', nowOpen);
+      if (nowOpen) _stanceOpen.add(a.slot); else _stanceOpen.delete(a.slot);
+      chip.title = nowOpen ? 'Click to hide the private principle' : (a.named ? 'Click to peek at the private principle' : '');
+    });
+    // if this chip was armed for removal before a snapshot re-rendered it,
+    // keep it armed so the pending confirm isn't lost.
+    if (_confirmSlot === a.slot) {
+      chip.classList.add('confirming');
+      rm.textContent = '✓';
+      rm.classList.add('confirm');
+      const label = a.name ? `“${a.name}”` : `councillor ${a.slot + 1}`;
+      chip.title = `Click again to remove ${label} — their past messages stay, but they stop speaking. (Click elsewhere to cancel.)`;
+    }
+    frag.append(chip);
+  }
+  if (state.agents.length === 0) {
+    const h = document.createElement('div');
+    h.className = 'rail-hint';
+    h.textContent = 'No agents — use − / + above to set the count.';
+    frag.append(h);
+  }
+  list.textContent = '';
+  list.append(frag);
+}
+
+function fmtTs(ts) {
+  // "2026-12-01T15:04:22.123Z" -> "15:04"
+  if (!ts) return '';
+  const m = ts.match(/T(\d{2}:\d{2})/);
+  return m ? m[1] : '';
+}
+
+// True when the user is already at (or within 40px of) the bottom of the
+// chat — i.e. they're following along, not reading history up top.
+function chatNearBottom() {
+  return chatEl.scrollHeight - chatEl.scrollTop - chatEl.clientHeight < 40;
+}
+function renderNewMessages() {
+  // Capture the user's scroll intent BEFORE we append: if they're following
+  // the bottom, snap to the new content; if they've scrolled up to read, leave
+  // their position alone (don't yank the view on every SSE/poll refresh).
+  const stickToBottom = chatNearBottom();
+  let newestAgent = null;
+  for (const m of state.messages) {
+    if (m.seq <= state.lastSeq) continue;
+    const el = buildMessage(m);
+    const empty = $('chatEmpty');
+    if (empty) chatEl.insertBefore(el, empty); else chatEl.append(el);
+    // Track the newest non-user, still-at-the-table agent reply this pass.
+    if (!m.mine && !m.who.startsWith('gone-')) newestAgent = m;
+  }
+  state.lastSeq = Math.max(state.lastSeq, ...state.messages.map(m => m.seq), -1);
+  // thinking indicators for pending slots (only while running/turning)
+  chatEl.querySelectorAll('.thinking-row').forEach(r => r.remove());
+  if (state.running || state.turning) {
+    for (const a of state.agents) {
+      if (!a.named && state.pendingAgentSlots.has(a.slot)) {
+        const row = document.createElement('div');
+        row.className = 'msg thinking-row';
+        row.dataset.slot = a.slot;
+        row.innerHTML = `<div class="avatar" style="background:${a.color || agentColor(a.slot)}">?</div>
+          <div class="body"><div class="thinking">councillor ${a.slot + 1} is choosing a name…</div></div>`;
+        chatEl.append(row);
+      }
+    }
+  }
+  // Voices on: speak each new agent reply as it arrives (the server paces the
+  // next turn to this audio, so nothing runs ahead of what you hear). The _spoke
+  // set keeps every snapshot (SSE + poll) from re-flushing the same message.
+  for (const m of state.messages) {
+    if (m.seq <= state.lastSeq) continue;
+    if (!m.mine && !m.who.startsWith('gone-')) autoPlayLast(m.id);
+  }
+  // Self-heal: a councillor leaving rewrites their slot-N messages to gone-N on
+  // the server, but renderNewMessages only ever APPENDS new rows — it never
+  // re-evaluates rows already in the DOM. If a rendered row has drifted from
+  // current state (its speaker left, the human renamed, a message was deleted,
+  // a councillor was re-rolled), rebuild the whole chat so the "left" tag,
+  // name, and colour update in place. Normal streaming keeps every row's
+  // status unchanged → no rebuild.
+  let changed = false;
+  for (const el of chatEl.querySelectorAll('.msg')) {
+    const m = state.messages.find(x => x.id === Number(el.dataset.id));
+    if (!m) { changed = true; break; }               // row no longer in state (deleted / reset)
+    const rowGone = el.querySelector('.name')?.classList.contains('gone') === true;
+    const nowGone = !m.mine && m.who.startsWith('gone-');
+    if (rowGone !== nowGone) { changed = true; break; }  // a speaker left (or came back)
+    const rowName = el.querySelector('.name')?.textContent.trim() || '';
+    if (rowName !== (m.name || '') && !m.mine) { changed = true; break; }  // re-rolled / renamed
+  }
+  if (changed) {
+    // A new councillor arrived (named itself mid-turn) / left / was re-rolled:
+    // rebuild the whole transcript so the "left" tag, name, and colour update
+    // in place. reRenderChat clears chatEl and re-renders every row from
+    // state (freshly synced above) in the same task — no intermediate paint,
+    // no lost rows. The new councillor's message is already in state.messages
+    // (server appended it before the broadcast), so it appears with the rest.
+    reRenderChat();
+    return;
+  }
+  // Only snap to the bottom if the user was already following it. If they've
+  // scrolled up to read history, their position is preserved (the appended rows
+  // grow below the fold and don't move what's on screen).
+  if (stickToBottom) chatEl.scrollTop = chatEl.scrollHeight;
+}
+
+function buildMessage(m) {
+  const el = document.createElement('div');
+  el.className = 'msg' + (m.mine ? ' mine' : '');
+  el.dataset.id = m.id;
+  // Three kinds of speaker:
+  //  - mine: the human.
+  //  - live agent: who="slot-N" for a current agent.
+  //  - gone agent: who="gone-N" — left the council; show name, neutral avatar,
+  //    no voice button (they've stopped speaking).
+  const isMine = m.mine;
+  const isGone = !isMine && m.who.startsWith('gone-');
+  const slot = (!isMine && !isGone) ? parseInt(m.who.split('-')[1], 10) : null;
+  const agent = isGone ? null : (isMine ? null : agentForSlot(slot));
+  const displayName = isMine ? (state.userName || 'You') : m.name;
+  const color = isMine ? '#8a6d2a'
+    : isGone ? '#5a6471'   // neutral grey for a departed councillor
+    : (agent && agent.color ? agent.color : agentColor(slot));
+  const av = document.createElement('div');
+  av.className = 'avatar' + (isGone ? ' gone' : '');
+  av.style.background = color;
+  if (isMine) {
+    av.textContent = 'You';   // the profile icon stays "You" regardless of name
+  } else if (isGone) {
+    av.textContent = initials(m.name || '?');
+  } else if (agent && agent.avatar) {
+    // Math-formula avatar (user-only visual identity). Fall back to initials
+    // if the PNG fails to load.
+    const img = document.createElement('img');
+    img.src = agent.avatar;
+    img.alt = agent.name || 'councillor';
+    img.style.display = 'block';
+    img.onerror = () => { img.remove(); av.textContent = initials(agent.name || '?'); };
+    av.append(img);
+  } else {
+    av.textContent = initials(agent ? (agent.name || '?') : '?');
+  }
+  const body = document.createElement('div');
+  body.className = 'body';
+  const head = document.createElement('div');
+  head.className = 'head';
+  const nm = document.createElement('span');
+  nm.className = 'name' + (isGone ? ' gone' : '');
+  nm.style.color = isMine ? 'var(--user-accent)' : color;
+  nm.textContent = displayName;
+  head.append(nm);
+  const tsEl = document.createElement('span');
+  tsEl.className = 'ts';
+  tsEl.textContent = fmtTs(m.ts);
+  head.append(tsEl);
+  const bubble = document.createElement('div');
+  bubble.className = 'bubble';
+  bubble.textContent = m.text;
+  body.append(head, bubble);
+  if (m.mine) {
+    const meta = document.createElement('div');
+    meta.className = 'meta';
+    const editBtn = document.createElement('button');
+    editBtn.textContent = 'edit';
+    editBtn.addEventListener('click', () => startEdit(m.id, m.text, el));
+    const delBtn = document.createElement('button');
+    delBtn.className = 'del';
+    delBtn.textContent = 'delete';
+    delBtn.addEventListener('click', async () => {
+      await api('/api/user-message?id=' + m.id, { method: 'DELETE' });
+      refresh();
+    });
+    meta.append(editBtn, delBtn);
+    body.append(meta);
+  } else if (agent && agent.voice) {
+    // A small speaker button to hear this reply in the agent's voice.
+    const meta = document.createElement('div');
+    meta.className = 'meta';
+    const speak = document.createElement('button');
+    speak.className = 'speak-btn';
+    speak.textContent = '🔊 ' + (agent.voice.replace('_', ' '));
+    speak.title = 'Hear this in ' + agent.name + "'s voice (" + agent.voice + ")";
+    speak.addEventListener('click', () => playVoice(m.id, speak));
+    meta.append(speak);
+    body.append(meta);
+  }
+  el.append(av, body);
+  return el;
+}
+
+let _audio = null;
+const _spoke = new Set(); // message ids already flushed (cleared on re-render)
+// Stop any playing audio immediately (used when voices are toggled off).
+function stopAudio() {
+  if (_audio) { _audio.pause(); _audio.src = ''; _audio = null; }
+  document.querySelectorAll('.speak-btn.playing').forEach(b => b.classList.remove('playing'));
+}
+// Core: load + play one message's WAV. Returns the Audio element (or null).
+// A single shared _audio so a new voice stops the previous one.
+function _playWav(msgId, onEnded) {
+  stopAudio();
+  const a = new Audio('/api/tts/' + msgId + '.wav');
+  _audio = a;
+  a.onended = () => { if (_audio === a) _audio = null; if (onEnded) onEnded(); };
+  a.onerror = () => { if (_audio === a) _audio = null; if (onEnded) onEnded(); };
+  a.play().catch(() => { if (_audio === a) _audio = null; if (onEnded) onEnded(); });
+  return a;
+}
+// Manual: click a speaker button. A toggle: click plays this message in the
+// agent's voice, click again (while it's the one speaking) stops it. Clicking
+// a different message's button switches to that one (the shared _audio does
+// the stopping). Works regardless of the voices toggle.
+function playVoice(msgId, btn) {
+  const playingBtn = document.querySelector('.speak-btn.playing');
+  if (playingBtn === btn) { stopAudio(); return; }
+  _playWav(msgId, () => btn.classList.remove('playing'));
+  btn.classList.add('playing');
+}
+// Auto: voice an agent reply as it arrives (used when voices are on).
+// Guards: toggle must be on, and the message must not have been flushed yet —
+// snapshots arrive from both SSE and poll, and re-flushing talks over itself.
+function autoPlayLast(msgId) {
+  if (!state.voicesOn) return;
+  if (_spoke.has(msgId)) return;
+  _spoke.add(msgId);
+  const btn = chatEl.querySelector(`.msg[data-id="${msgId}"] .speak-btn`);
+  _playWav(msgId, () => { if (btn) btn.classList.remove('playing'); });
+  if (btn) btn.classList.add('playing');
+}
+
+function startEdit(id, text, el) {
+  if (el.classList.contains('user-editing')) return;
+  el.classList.add('user-editing');
+  const body = el.querySelector('.body');
+  const ta = document.createElement('textarea');
+  ta.className = 'editbox';
+  ta.value = text;
+  body.append(ta);
+  ta.focus();
+  ta.setSelectionRange(ta.value.length, ta.value.length);
+  const save = async () => {
+    const v = ta.value.trim();
+    if (!v) { el.classList.remove('user-editing'); ta.remove(); return; }
+    ta.disabled = true;
+    await api('/api/user-message', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id, text: v }),
+    });
+    refresh();
+  };
+  ta.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); save(); }
+    if (e.key === 'Escape') { el.classList.remove('user-editing'); ta.remove(); }
+  });
+  ta.addEventListener('blur', save);
+}
+
+// ── Live updates: SSE stream primary, polling fallback ──
+// The stream pushes a full snapshot on every server-side change (the single
+// source of truth). Polling runs on a slow safety timer (5s busy / 15s idle)
+// so a dropped stream self-heals, and it also drives the "who's speaking"
+// pending-slot inference, which is heuristic (least recently heard) and can't
+// be known server-side.
+let streamEl = null;
+let pollTimer = null;
+
+function updatePendingSlots(d) {
+  const busy = d.running || d.turning;
+  if (busy) {
+    // figure out which slot is speaking: the agent least recently heard
+    if (d.agents.length) {
+      const last = {};
+      for (const m of d.messages) if (m.who.startsWith('slot-')) last[m.who] = m.seq;
+      const order = d.agents
+        .sort((x, y) => (last['slot-' + x.slot] ?? -1) - (last['slot-' + y.slot] ?? -1));
+      state.pendingAgentSlots = new Set([order[0].slot]);
+    }
+  } else {
+    state.pendingAgentSlots.clear();
+  }
+}
+
+function openStream() {
+  try {
+    streamEl = new EventSource('/api/stream');
+    streamEl.onmessage = (e) => {
+      try {
+        const d = JSON.parse(e.data);
+        applyState(d);
+        updatePendingSlots(d);
+      } catch { /* ignore malformed events */ }
+    };
+    streamEl.onerror = () => { /* EventSource auto-reconnects; the poll
+        fallback covers the gap */ };
+  } catch { /* no EventSource: polling only */ }
+}
+
+async function pollOnce() {
+  try {
+    const d = await api('/api/state');
+    applyState(d);
+    updatePendingSlots(d);
+  } catch { /* keep old state, show badge down */ }
+}
+async function refresh() {
+  await pollOnce();
+}
+function pollLoop() {
+  pollOnce();
+  const interval = (state.running || state.turning) ? 5000 : 15000;
+  pollTimer = setTimeout(pollLoop, interval);
+}
+
+// ── LLM badge ──
+async function llmCheck() {
+  try {
+    const d = await api('/api/llm');
+    window.__llmUp = d.up;
+    $('llmDot').className = 'dot ' + (d.up ? 'up' : 'down');
+    // show the active model id (set in the provider panel), not the first
+    // model the server advertises — they can differ.
+    $('llmText').textContent = d.up ? (d.model || d.models[0] || 'model up') : 'model down';
+    $('llmText').title = d.up ? `${d.model || ''} @ ${d.url || ''}` : (d.error || '');
+    updateStatus();
+  } catch {
+    window.__llmUp = false;
+    $('llmDot').className = 'dot down';
+    $('llmText').textContent = 'no LLM';
+  }
+}
+
+// ── LLM provider panel (endpoint / key / model) ──
+function llmStatus(msg, cls) {
+  const el = $('llmStatus');
+  el.textContent = msg;
+  el.className = 'rail-hint' + (cls ? ' ' + cls : '');
+}
+// The provider is saved to a page-local cookie (private to this browser, lost
+// on cache drop) — the server itself never writes to disk. On the next page
+// load, restoreLlmProvider() re-applies it via POST /api/llm-config.
+function writeLlmCookie() {
+  const v = {
+    url: $('llmUrlInput').value.trim(),
+    api_key: $('llmKeyInput').value,
+    model: $('llmModelInput').value.trim(),
+  };
+  try {
+    // 30-day expiry; path=/ so it's visible to the whole app. base64 so an
+    // API key with odd chars can't break the cookie syntax.
+    const enc = btoa(unescape(encodeURIComponent(JSON.stringify(v))));
+    document.cookie = `council_llm=${enc}; path=/; max-age=2592000; samesite=lax`;
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+function readLlmCookie() {
+  const m = document.cookie.split('; ').find(c => c.startsWith('council_llm='));
+  if (!m) return null;
+  try {
+    return JSON.parse(decodeURIComponent(escape(atob(m.slice('council_llm='.length)))));
+  } catch (e) {
+    return null;
+  }
+}
+
+// Re-apply a saved provider to the (in-memory) server, then pre-fill the panel.
+// Runs on boot, before the first turn can fire.
+async function restoreLlmProvider() {
+  const saved = readLlmCookie();
+  if (!saved || !saved.url) return;
+  try {
+    await api('/api/llm-config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(saved),
+    });
+  } catch (e) {
+    // endpoint may be down on load — the panel will show that; don't block boot
+  }
+}
+
+async function saveLlmConfig(transient) {
+  const body = {
+    url: $('llmUrlInput').value.trim(),
+    api_key: $('llmKeyInput').value,
+    model: $('llmModelInput').value.trim(),
+  };
+  const saveBtn = $('llmSaveBtn');
+  saveBtn.disabled = true;
+  llmStatus(transient ? 'Testing connection…' : 'Saving provider…');
+  try {
+    const r = await api('/api/llm-config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const h = r.health;
+    if (h.up) {
+      llmStatus(`Connected — model “${r.applied.model || 'default'}” at ${r.applied.url}`, 'ok');
+    } else {
+      llmStatus(`Saved, but the endpoint is unreachable: ${h.error}`, 'err');
+    }
+    if (!transient && writeLlmCookie()) {
+      // keep the status, but note it's remembered for next time
+    }
+    llmCheck();
+  } catch (e) {
+    llmStatus(e.message, 'err');
+  }
+  saveBtn.disabled = false;
+}
+$('llmSaveBtn').addEventListener('click', () => saveLlmConfig(false));
+$('llmTestBtn').addEventListener('click', () => saveLlmConfig(true));
+// Enter in any of the three fields = save.
+['llmUrlInput', 'llmKeyInput', 'llmModelInput'].forEach(id => {
+  $(id).addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); saveLlmConfig(false); }
+  });
+});
+// Pre-fill the endpoint + model from the active provider (the API never
+// returns the key, so the key field starts empty — a blank key means "no key",
+// which is correct for the default local model).
+function prefillLlmPanel() {
+  return api('/api/llm').then(d => {
+    $('llmUrlInput').value = d.url || '';
+    // model: leave blank -> the placeholder "local-model" shows (like the API key field);
+    // only prefill if the active provider runs a non-default model
+    if (d.model && d.model !== 'local-model') $('llmModelInput').value = d.model;
+    if (d.up) llmStatus(`Connected — model “${d.model || 'default'}”`, 'ok');
+    else llmStatus(`Endpoint unreachable: ${d.error || 'no LLM'}`, 'err');
+  }).catch(() => {});
+}
+
+// ── Context (window size + compaction trigger) ──
+// Shown from `window.__ctx` (the server's per-snapshot context view). The
+// trigger slider + override input are debounced and pushed to /api/config,
+// which hot-swaps the shared config atomics (no restart).
+let ctxPushTimer = null;
+function ctxPush(body) {
+  clearTimeout(ctxPushTimer);
+  ctxPushTimer = setTimeout(async () => {
+    try {
+      await api('/api/config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      refresh();
+    } catch (e) { $('ctxStatus').textContent = e.message; $('ctxStatus').className = 'rail-hint err'; }
+  }, 120);
+}
+function syncCtxUI() {
+  const c = window.__ctx;
+  const sizeEl = $('ctxSizeVal'), trigEl = $('ctxTrigger'), trigVal = $('ctxTriggerVal'), status = $('ctxStatus');
+  if (!c) return;
+  // Window size (the override, if set, is what context_size() reports).
+  sizeEl.textContent = c.size ? c.size.toLocaleString() + ' tokens' : 'detecting…';
+  // Trigger slider (don't clobber while the user is dragging it).
+  const pct = Math.round((c.trigger || 0.75) * 100);
+  if (document.activeElement !== trigEl) trigEl.value = String(pct);
+  trigVal.textContent = pct + '%';
+  // Status: just the trigger calculation (the window size is already shown
+  // under "Model window" above, so don't repeat it here).
+  const ov = parseInt($('ctxOverride').value, 10);
+  const base = (ov && ov > 0) ? ov : (c.size || 0);
+  const at = base * pct / 100;
+  status.textContent = base
+    ? `${pct}% = ${at.toLocaleString(undefined, {maximumFractionDigits:0})} tokens before compaction`
+    : '';
+  status.className = 'rail-hint';
+}
+$('ctxTrigger').addEventListener('input', e => {
+  const pct = parseInt(e.target.value, 10);
+  $('ctxTriggerVal').textContent = pct + '%';
+  ctxPush({ compaction_trigger: pct / 100 });
+  // Update the token line *instantly* from the live slider value + the cached
+  // window size (no network round-trip). syncCtxUI() would wait for the
+  // network snapshot that lands ~250ms+ after the debounced push, which is
+  // exactly the lag the user was hitting while dragging.
+  ctxStatusInstant(pct);
+});
+function ctxStatusInstant(pct) {
+  const c = window.__ctx || {};
+  const ov = parseInt($('ctxOverride').value, 10);
+  const base = (ov && ov > 0) ? ov : (c.size || 0);
+  const at = base * pct / 100;
+  const status = $('ctxStatus');
+  status.textContent = base
+    ? `${pct}% = ${at.toLocaleString(undefined, {maximumFractionDigits:0})} tokens before compaction`
+    : '';
+  status.className = 'rail-hint';
+}
+$('ctxOverride').addEventListener('input', () => {
+  const v = $('ctxOverride').value.trim();
+  const n = v === '' ? 0 : parseInt(v, 10);
+  ctxPush({ ctx_override: Number.isFinite(n) && n > 0 ? n : 0 });
+  syncCtxUI();
+});
+
+// ── Controls ──
+let saveTimer = null;
+function scheduleConfigSave(key, value) {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    api('/api/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ [key]: value }),
+    }).catch(() => {});
+  }, 600);
+}
+$('titleInput').addEventListener('input', e => scheduleConfigSave('title', e.target.value));
+$('topicInput').addEventListener('input', e => scheduleConfigSave('topic', e.target.value));
+$('promptInput').addEventListener('input', e => scheduleConfigSave('common_prompt', e.target.value));
+$('nameInput').addEventListener('input', e => {
+  const v = e.target.value;
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    api('/api/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ user_name: v }),
+    }).then(refresh).catch(() => {});
+  }, 600);
+});
+
+// Shuffle button beside Topic: ask the LLM to invent a fresh topic + title.
+$('rollTopicBtn').addEventListener('click', async () => {
+  const sl = $('statusLine');
+  state.localBusy = 'roll-topic';   // Stop becomes the kill-switch for it
+  updateStatus();
+  try {
+    await api('/api/roll-topic', { method: 'POST' });
+    await refresh();
+  } catch (e) {
+    if (!/cancelled by stop/.test(e.message)) { sl.textContent = e.message; sl.className = 'err'; }
+  } finally {
+    state.localBusy = null;
+    updateStatus();
+  }
+});
+
+function setAgents(n) {
+  n = Math.max(1, Math.min(state.maxAgents, n));
+  api('/api/config', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ num_agents: n }),
+  }).then(refresh).catch(e => { $('statusLine').textContent = e.message; $('statusLine').className = 'err'; });
+}
+// Two-step, in-place remove — no blocking confirm(). First click arms the chip
+// (with a "sure?" hint that explains what happens); a second click on the same
+// chip within 2.5s removes it. Anything else disarms. The armed state is kept
+// per slot (module var) so a snapshot re-render can't lose it.
+let _confirmSlot = null;
+// Slots whose stance peek is currently expanded (survives re-renders).
+const _stanceOpen = new Set();
+let _confirmTimer = null;
+function removeAgent(slot, name, chipEl, rmBtn) {
+  if (state.agents.length <= 1) return;
+  // already armed on this chip → confirm the removal
+  if (_confirmSlot === slot) {
+    _confirmSlot = null;
+    clearTimeout(_confirmTimer);
+    api('/api/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ remove_slot: slot }),
+    }).then(refresh).catch(e => { $('statusLine').textContent = e.message; $('statusLine').className = 'err'; });
+    return;
+  }
+  // first click → arm (and disarm any other armed chip)
+  _confirmSlot = slot;
+  clearTimeout(_confirmTimer);
+  if (rmBtn) {
+    rmBtn.textContent = '✓';
+    rmBtn.classList.add('confirm');
+    if (chipEl) {
+      chipEl.classList.add('confirming');
+      const label = name ? `“${name}”` : `councillor ${slot + 1}`;
+      chipEl.title = `Click again to remove ${label} — their past messages stay, but they stop speaking. (Click elsewhere to cancel.)`;
+    }
+  }
+  _confirmTimer = setTimeout(disarmRemove, 2500);
+}
+function disarmRemove() {
+  _confirmSlot = null;
+  clearTimeout(_confirmTimer);
+  document.querySelectorAll('.agent-chip').forEach(c => {
+    c.classList.remove('confirming');
+    const rm = c.querySelector('.chip-remove');
+    if (rm && rm.classList.contains('confirm')) {
+      rm.classList.remove('confirm');
+      rm.textContent = '−';
+    }
+    c.title = '';
+  });
+}
+$('agentPlus').addEventListener('click', e => { e.stopPropagation(); setAgents(state.agents.length + 1); });
+// Re-roll the councillors' identities. If all are named, every one is re-rolled
+// (the old identities are marked "left"); if some are unnamed, only those get
+// new identities. The server refuses while the council is busy.
+// Re-roll the councillors' identities. If all are named, every one is
+// re-rolled (the old identities are marked "left"); if some are unnamed, only
+// those get new identities. Stop is the kill-switch mid-re-roll.
+$('agentReroll').addEventListener('click', async (e) => {
+  e.stopPropagation();
+  state.localBusy = 'reroll';       // Stop becomes the kill-switch for it
+  updateStatus();
+  try {
+    await api('/api/reroll-identities', { method: 'POST' });
+    await refresh();
+  } catch (err) {
+    if (!/cancelled by stop/.test(err.message)) {
+      $('statusLine').textContent = err.message;
+      $('statusLine').className = 'err';
+    }
+  } finally {
+    state.localBusy = null;
+    updateStatus();
+  }
+});
+
+$('startBtn').addEventListener('click', async () => {
+  try { await api('/api/start', { method: 'POST' }); refresh(); }
+  catch (e) { $('statusLine').textContent = e.message; $('statusLine').className = 'err'; }
+});
+// The kill-switch: stops the round-robin, aborts a one-shot pass, and cancels
+// the LLM call in flight (if any). Pressable whenever anything is generating.
+$('stopBtn').addEventListener('click', async () => {
+  const sl = $('statusLine');
+  try {
+    await api('/api/stop', { method: 'POST' });
+    if (state.localBusy) { sl.textContent = 'Stopped.'; sl.className = ''; }
+  } catch (e) { /* stop always succeeds; ignore */ }
+  refresh();
+});
+$('nextBtn').addEventListener('click', async () => {
+  try { await api('/api/next-turn', { method: 'POST' }); refresh(); }
+  catch (e) { $('statusLine').textContent = e.message; $('statusLine').className = 'err'; }
+});
+$('resetBtn').addEventListener('click', async () => {
+  if (!confirm('Reset the council? All agents and the transcript will be wiped.')) return;
+  await api('/api/reset', { method: 'POST' });
+  chatEl.innerHTML = '';
+  state.lastSeq = -1;
+  _stanceOpen.clear();   // fresh councillors, no peek state
+  refresh();
+});
+
+// ── Voices toggle ──
+async function voicesAvailable() {
+  try {
+    const d = await api('/api/voices');
+    return d.available;
+  } catch { return false; }
+}
+async function refreshVoiceToggle() {
+  const btn = $('voiceToggle');
+  const up = await voicesAvailable();
+  if (!up) {
+    // No TTS worker reachable — disable the toggle, turn voices off.
+    btn.disabled = true;
+    btn.classList.remove('on');
+    btn.textContent = '🔇 Voices (unavailable)';
+    if (state.voicesOn) { state.voicesOn = false; stopAudio(); reRenderChat(); }
+    return;
+  }
+  btn.disabled = false;
+  // Sync the label + highlight from state (this runs on load, every 15s, and
+  // on focus — it must never clobber a toggle the user just flipped).
+  btn.classList.toggle('on', state.voicesOn);
+  btn.textContent = state.voicesOn ? '🔊 Voices ON' : '🔊 Voices';
+}
+$('voiceToggle').addEventListener('click', async () => {
+  const btn = $('voiceToggle');
+  if (btn.disabled) return;
+  const on = !state.voicesOn;
+  // Push the toggle to the server so the worker paces the conversation to the
+  // audio when it's on (and runs at normal speed when it's off).
+  try {
+    const r = await api('/api/voices', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ on }),
+    });
+    state.voicesOn = !!r.on;
+  } catch (e) {
+    $('statusLine').textContent = e.message;
+    $('statusLine').className = 'err';
+    return;
+  }
+  btn.classList.toggle('on', state.voicesOn);
+  btn.textContent = state.voicesOn ? '🔊 Voices ON' : '🔊 Voices';
+  if (state.voicesOn) {
+    // Turning voices ON mid-conversation: voice the most recent agent reply
+    // immediately so you hear where things stand.
+    const last = [...state.messages].reverse().find(m => !m.mine && !m.who.startsWith('gone-'));
+    if (last) autoPlayLast(last.id);
+  } else {
+    // Turning voices OFF: silence anything playing right now.
+    stopAudio();
+  }
+});
+function reRenderChat() {
+  // Rebuild the transcript (speaker buttons appear/vanish with the toggle, a
+  // councillor left, etc.). Preserve the user's view: anchor to the centre-most
+  // visible message so the rebuild doesn't yank the scroll to the top/bottom.
+  const rect = chatEl.getBoundingClientRect();
+  const centreY = rect.top + rect.height / 2;
+  let anchorId = null;
+  for (const el of chatEl.querySelectorAll('.msg')) {
+    const r = el.getBoundingClientRect();
+    if (r.top <= centreY && r.bottom >= centreY) { anchorId = Number(el.dataset.id); break; }
+  }
+  const wasNearBottom = chatNearBottom();
+  chatEl.innerHTML = '';
+  state.lastSeq = -1;
+  _spoke.clear();
+  renderEmpty();
+  renderNewMessages();
+  if (anchorId != null) {
+    const el = chatEl.querySelector('.msg[data-id="' + anchorId + '"]');
+    if (el) {
+      // put the anchored message back at the vertical centre of the viewport
+      const r = el.getBoundingClientRect();
+      chatEl.scrollTop += r.top - (rect.top + rect.height / 2);
+    }
+  } else if (wasNearBottom) {
+    chatEl.scrollTop = chatEl.scrollHeight;
+  }
+}
+
+// ── Audio → available-voices picker ──
+// The council draws each councillor's voice from this set. Toggling a chip
+// adds/removes that voice from the server's allowed set (POST /api/voices).
+// New agents draw from the current set; already-named agents keep their voice.
+// The list is alphabetical, collapsed by default, and shows a count badge.
+// State: _voiceAllowed = null means "all voices"; a Set (possibly empty) means
+// "exactly these". The server echoes GET `allowed` as all-26 when the set is
+// unset (None) and as [] when it's explicitly empty — so an empty array and a
+// full-length array are distinguishable.
+let _voiceAll = [];        // the full voice list (from /api/voices), sorted
+let _voiceAllowed = null;  // null = all; else Set (may be empty = none)
+// Interpret a server `allowed` array: length == all → null (everything);
+// length 0 → empty Set (none); else that Set.
+function _interpret(allowed) {
+  if (!Array.isArray(allowed)) return null;
+  if (allowed.length === _voiceAll.length) return null;   // all of them
+  return new Set(allowed);                                  // includes empty → none
+}
+async function refreshVoicePicker() {
+  try {
+    const d = await api('/api/voices');
+    _voiceAll = [...(d.voices || [])].sort();
+    _voiceAllowed = _interpret(d.allowed);
+    renderVoicePicker();
+  } catch { /* picker just stays empty */ }
+}
+function renderVoicePicker() {
+  const el = $('voicePicker');
+  if (!el || !_voiceAll.length) return;
+  el.innerHTML = '';
+  for (const name of _voiceAll) { // already sorted
+    const on = !_voiceAllowed || _voiceAllowed.has(name);
+    const chip = document.createElement('span');
+    chip.className = 'voice-chip ' + (on ? 'on' : 'off');
+    chip.dataset.voice = name;
+    chip.title = on ? 'Remove from the council’s voices' : 'Add to the council’s voices';
+    const dot = document.createElement('span');
+    dot.className = 'vc-dot';
+    const lab = document.createElement('span');
+    lab.textContent = name.replace(/_/g, ' ');
+    chip.append(dot, lab);
+    chip.addEventListener('click', () => toggleVoice(name));
+    el.append(chip);
+  }
+  const onCount = _voiceAllowed ? _voiceAllowed.size : _voiceAll.length;
+  $('vpCount').textContent = `(${onCount}/${_voiceAll.length})`;
+  // The "all" toggle is pressed/selected exactly when every voice is on.
+  const allOn = onCount === _voiceAll.length && _voiceAll.length > 0;
+  $('vpAll').classList.toggle('on', allOn);
+}
+// POST an allowed set and re-render. `null` = all voices; [] = none.
+async function setAllowed(allowed) {
+  try {
+    const r = await api('/api/voices', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ allowed }),
+    });
+    _voiceAllowed = _interpret(r.allowed);
+    renderVoicePicker();
+  } catch (e) {
+    $('statusLine').textContent = e.message;
+    $('statusLine').className = 'err';
+  }
+}
+async function toggleVoice(name) {
+  const cur = _voiceAllowed ? new Set(_voiceAllowed) : new Set(_voiceAll);
+  const turningOn = !cur.has(name);
+  if (turningOn) cur.add(name); else cur.delete(name);
+  const allowed = [...cur];
+  await setAllowed(allowed.length === _voiceAll.length ? null : allowed);
+  // Preview: turning a voice ON speaks "Hello" in that voice (so you can hear
+  // it without running a conversation). Turning it OFF plays nothing. The "all"
+  // button doesn't go through here, so it never previews either.
+  if (turningOn) previewVoice(name);
+}
+let _voicePreview = null;
+function previewVoice(name) {
+  try {
+    if (_voicePreview) _voicePreview.pause();
+    const a = new Audio(`/api/tts/preview?voice=${encodeURIComponent(name)}`);
+    _voicePreview = a;
+    a.play().catch(() => { /* engine down / autoplay blocked — silent */ });
+  } catch { /* ignore */ }
+}
+// The "all" toggle: pressed when every voice is on. Clicking it selects all
+// when not all are on, and deselects all (-> none) when they all are.
+$('vpAll').addEventListener('click', () => {
+  const allOn = _voiceAllowed ? (_voiceAllowed.size === _voiceAll.length) : true;
+  setAllowed(allOn ? [] : null);
+});
+$('vpToggle').addEventListener('click', () => $('vpWrap').classList.toggle('open'));
+// Clicking the "Available voices" label also toggles the list (the arrow
+// button stays for keyboard users — Tab + Space).
+$('vpLabel').addEventListener('click', () => $('vpWrap').classList.toggle('open'));
+
+// Rail section collapse
+document.querySelectorAll('.rail-head').forEach(h => {
+  h.addEventListener('click', () => h.parentElement.classList.toggle('collapsed'));
+});
+// Clicking anywhere outside an armed remove-button disarms it (cancel).
+document.addEventListener('click', e => {
+  if (_confirmSlot === null) return;
+  if (e.target.closest && e.target.closest('.chip-remove')) return; // let the armed handler deal with it
+  disarmRemove();
+});
+
+// ── Font size slider ──
+$('fsSizer').addEventListener('input', e => setFontSize(parseInt(e.target.value, 10)));
+
+// ── Save / Load ──
+$('saveBtn').addEventListener('click', async () => {
+  try {
+    const r = await fetch('/api/export');
+    const blob = await r.blob();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'council-session.json';
+    document.body.append(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(a.href);
+  } catch (e) {
+    $('statusLine').textContent = e.message; $('statusLine').className = 'err';
+  }
+});
+$('loadBtn').addEventListener('click', () => $('loadFile').click());
+$('loadFile').addEventListener('change', async () => {
+  const f = $('loadFile').files[0];
+  if (!f) return;
+  const text = await f.text();
+  let data;
+  try { data = JSON.parse(text); } catch { data = null; }
+  if (!data || !Array.isArray(data.messages)) {
+    $('statusLine').textContent = 'That file is not a council save (no messages array).';
+    $('statusLine').className = 'err';
+    $('loadFile').value = '';
+    return;
+  }
+  if (!confirm('Restore this conversation? The current agents and transcript will be replaced.')) {
+    $('loadFile').value = '';
+    return;
+  }
+  try {
+    const resp = await fetch('/api/import', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: text,
+    });
+    if (!resp.ok) {
+      $('statusLine').textContent = await resp.text();
+      $('statusLine').className = 'err';
+    } else {
+      chatEl.innerHTML = '';
+      state.lastSeq = -1;
+      $('statusLine').textContent = 'Conversation restored.';
+      $('statusLine').className = '';
+    }
+    refresh();
+  } catch (e) {
+    $('statusLine').textContent = e.message; $('statusLine').className = 'err';
+  }
+  $('loadFile').value = '';
+});
+
+// ── Composer ──
+const userInput = $('userInput');
+async function sendUser() {
+  const v = userInput.value.trim();
+  if (!v) return;
+  userInput.value = '';
+  autoresize();
+  try {
+    await api('/api/user-message', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: v }),
+    });
+    refresh();
+  } catch (e) { $('statusLine').textContent = e.message; $('statusLine').className = 'err'; }
+}
+$('sendBtn').addEventListener('click', sendUser);
+userInput.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendUser(); }
+});
+// Grow the textarea to its content, capped at the composer's available height
+// (so a huge paste scrolls inside the rail instead of blowing past it).
+function autoresize() {
+  userInput.style.height = 'auto';
+  const composer = $('composer');
+  const padTop = parseFloat(getComputedStyle(composer).paddingTop) || 0;
+  const padBot = parseFloat(getComputedStyle(composer).paddingBottom) || 0;
+  const cap = composer.clientHeight - padTop - padBot;
+  const want = userInput.scrollHeight;
+  userInput.style.height = Math.max(28, Math.min(want, cap)) + 'px';
+}
+userInput.addEventListener('input', autoresize);
+// Re-fit when the composer height changes (resize drag) or the window resizes.
+window.addEventListener('resize', autoresize);
+
+// ── Boot ──
+// A fresh council (no topic yet) draws its first topic on load: the first
+// thing that happens is a topic choice, before any councillor speaks. Only
+// the truly-blank floor rolls (a title-only council still has a topic to talk
+// about; a mid-conversation refresh keeps its topic).
+refresh().then(() => {
+  const fresh = state.messages.length === 0 &&
+                !(state.title || '').trim() &&
+                !(state.topic || '').trim();
+  if (!fresh) return;
+  const sl = $('statusLine');
+  state.localBusy = 'roll-topic';
+  updateStatus();
+  sl.textContent = 'Choosing the topic…';
+  api('/api/roll-topic', { method: 'POST' })
+    .then(refresh)
+    .catch(e => { sl.textContent = e.message; sl.className = 'err'; })
+    .finally(() => { state.localBusy = null; updateStatus(); });
+});
+// Re-apply a cookie-saved provider (if any) before the first prefill, so the
+// panel + badge reflect what the user saved last time.
+restoreLlmProvider().then(() => llmCheck()).then(() => prefillLlmPanel());
+setInterval(llmCheck, 15000);
+refreshVoiceToggle();
+setInterval(refreshVoiceToggle, 15000);
+refreshVoicePicker();
+// Re-check on focus: a TTS worker may finish loading a few seconds after the
+// page loads, so the toggle should recover as soon as the user clicks back in.
+window.addEventListener('focus', refreshVoiceToggle);
+openStream();
+pollLoop();
+</script>
+</body>
+</html>
